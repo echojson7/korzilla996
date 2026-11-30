@@ -4,6 +4,8 @@
 
 export const BASE = new URL("../index.php/api", location.href).pathname;
 let csrf = "";
+/* Токен для своих запросов в обход api() (загрузка Диска по частям). */
+export const csrfToken = () => csrf;
 
 export class ApiError extends Error {
   status: number;

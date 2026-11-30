@@ -417,3 +417,24 @@ Artisan::command('timeman:close', function () {
 })->purpose('Закрыть рабочие дни, которые забыли закончить');
 
 Schedule::command('timeman:close')->dailyAt('03:00')->timezone(config('portal.timezone', 'Europe/Moscow'))->withoutOverlapping();
+
+/* Диск Битрикс24 → Диск портала (см. App\Support\Bitrix\ImportDisk). Содержимое — при первом открытии или --download. */
+Artisan::command('bitrix:disk {--only=* : user, common, group (по умолчанию все)} {--calls : и записи звонков (VI_CALLS)} {--download=* : сразу скачать содержимое дисков: user, common, group}', function () {
+    ini_set('memory_limit', '1G');
+    Illuminate\Support\Facades\DB::disableQueryLog();
+    $started = microtime(true);
+    $kinds = array_values(array_intersect($this->option('only') ?: ['user', 'common', 'group'], ['user', 'common', 'group']));
+    $download = array_values(array_intersect((array) $this->option('download'), ['user', 'common', 'group']));
+    $report = (new App\Support\Bitrix\ImportDisk(App\Support\Bitrix\Client::fromConfig(), $kinds, (bool) $this->option('calls'), $download, fn ($line) => $this->line(sprintf('[%d с] %s', microtime(true) - $started, $line))))->run();
+    $this->info(sprintf(
+        'Диск: дисков %d (пропущено %d), новых папок %d, файлов %d (%.1f ГБ), уже были %d, папок звонков пропущено %d. Скачано %d (%.2f ГБ), не хватило места %d.',
+        $report['storages'], $report['skipped_storages'], $report['folders'], $report['files'], $report['bytes'] / 1e9, $report['kept'], $report['skipped_calls'],
+        $report['downloaded'], $report['downloaded_bytes'] / 1e9, $report['no_space'],
+    ));
+})->purpose('Перенести Диск Битрикс24: личные диски, общий диск, диски групп');
+
+/* Корзина Диска: старше 30 дней — навсегда, брошенные загрузки по частям — стереть. */
+Artisan::command('disk:purge', function () {
+    $this->info('Стёрто из корзины: '.App\Support\Disk::purgeTrash());
+})->purpose('Почистить корзину Диска');
+Schedule::command('disk:purge')->dailyAt('04:10')->withoutOverlapping();

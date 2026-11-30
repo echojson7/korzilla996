@@ -74,6 +74,12 @@ class Access
                 'create' => ['title' => 'Подавать заявки', 'levels' => self::FLAG],
                 'settings' => ['title' => 'Настраивать типы заявок и согласующих', 'levels' => self::FLAG],
             ]],
+            'disk' => ['title' => 'Диск', 'actions' => [
+                'use' => ['title' => 'Пользоваться Диском (личный диск, общий диск, диски отделов)', 'levels' => self::FLAG],
+                'groups' => ['title' => 'Создавать диски групп', 'levels' => self::FLAG],
+                'links' => ['title' => 'Давать внешние ссылки на файлы и папки', 'levels' => self::FLAG],
+                'manage' => ['title' => 'Управлять общим диском, дисками отделов и групп', 'levels' => self::FLAG],
+            ]],
             'processes' => ['title' => 'Бизнес-процессы', 'actions' => [
                 'view' => ['title' => 'Видеть бизнес-процессы', 'levels' => self::FLAG],
                 'start' => ['title' => 'Запускать бизнес-процессы', 'levels' => self::FLAG],
@@ -95,6 +101,7 @@ class Access
             'processes' => ['view' => 'all', 'start' => 'all', 'templates' => 'none'],
             'calendar' => ['view' => 'dept', 'create' => 'all', 'edit' => 'own', 'manage' => 'none'],
             'timeman' => ['use' => 'all', 'view' => 'own', 'edit' => 'none'],
+            'disk' => ['use' => 'all', 'groups' => 'all', 'links' => 'all', 'manage' => 'none'],
         ];
     }
 

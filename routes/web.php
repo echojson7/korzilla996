@@ -13,6 +13,8 @@ use App\Http\Controllers\RequisiteController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\SmartController;
 use App\Http\Controllers\DealController;
+use App\Http\Controllers\DiskController;
+use App\Http\Controllers\DiskPublicController;
 use App\Http\Controllers\GifController;
 use App\Http\Controllers\MessengerController;
 use App\Http\Controllers\ProfileController;
@@ -31,8 +33,47 @@ use Illuminate\Support\Facades\Route;
  */
 Route::get('/', fn (Request $request) => redirect()->to($request->getSchemeAndHttpHost().$request->getBasePath().'/portal/index.html'));
 
+/* Внешние ссылки Диска — без входа (DiskPublicController). */
+Route::get('s/{token}/{object?}', [DiskPublicController::class, 'show'])->where('token', '[A-Za-z0-9]{20,40}')->whereNumber('object')->middleware('throttle:120,1');
+Route::post('s/{token}', [DiskPublicController::class, 'unlock'])->where('token', '[A-Za-z0-9]{20,40}')->middleware('throttle:10,1');
+Route::get('s/{token}/{object}/download', [DiskPublicController::class, 'download'])->where('token', '[A-Za-z0-9]{20,40}')->whereNumber('object')->middleware('throttle:120,1');
+
 /* Контракт экрана входа admin2: GET auth, POST auth/login, POST auth/logout. */
 Route::prefix('api')->group(function () {
+    /* Диск: личный, общий, отделов и групп (App\Support\Disk). */
+    Route::prefix('disk')->middleware('auth')->controller(DiskController::class)->group(function () {
+        Route::get('home', 'home');
+        Route::post('groups', 'storeGroup');
+        Route::patch('storages/{storage}', 'updateStorage')->whereNumber('storage');
+        Route::delete('storages/{storage}', 'destroyStorage')->whereNumber('storage');
+        Route::get('folders/{object}', 'folder')->whereNumber('object');
+        Route::get('folders/{object}/folders', 'folders')->whereNumber('object');
+        Route::post('folders/{object}/folders', 'storeFolder')->whereNumber('object');
+        Route::post('folders/{object}/files', 'upload')->whereNumber('object');
+        Route::post('uploads', 'startUpload');
+        Route::post('uploads/{token}', 'chunk')->where('token', '[A-Za-z0-9]{20,40}');
+        Route::get('objects/{object}', 'show')->whereNumber('object');
+        Route::patch('objects/{object}', 'update')->whereNumber('object');
+        Route::get('objects/{object}/download', 'download')->whereNumber('object');
+        Route::get('objects/{object}/preview', 'preview')->whereNumber('object');
+        Route::get('objects/{object}/thumb', 'thumb')->whereNumber('object');
+        Route::get('objects/{object}/rights', 'rights')->whereNumber('object');
+        Route::put('objects/{object}/rights', 'saveRights')->whereNumber('object');
+        Route::post('objects/{object}/links', 'storeLink')->whereNumber('object');
+        Route::delete('links/{link}', 'destroyLink')->whereNumber('link');
+        Route::post('move', 'move');
+        Route::post('trash', 'trash');
+        Route::get('trash', 'trashList');
+        Route::post('trash/restore', 'restore');
+        Route::post('trash/delete', 'forget');
+        Route::post('versions/{version}/restore', 'restoreVersion')->whereNumber('version');
+        Route::delete('versions/{version}', 'destroyVersion')->whereNumber('version');
+        Route::get('shared', 'shared');
+        Route::get('search', 'search');
+        Route::get('attachments', 'attachments');
+        Route::post('attachments/save', 'saveAttachment');
+    });
+
     Route::get('auth', [AuthController::class, 'show']);
     Route::post('auth/login', [AuthController::class, 'login']);
     Route::post('auth/logout', [AuthController::class, 'logout']);
