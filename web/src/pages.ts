@@ -3,7 +3,7 @@
    Новый раздел — строка здесь и файл в pages/. */
 
 import { defineAsyncComponent, type Component } from "vue";
-import { House, HardDrive, CalendarDays, Clock3, FileSignature, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck, Phone } from "@lucide/vue";
+import { House, HardDrive, CalendarDays, Clock3, FileSignature, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck, Phone, Headset } from "@lucide/vue";
 import { can, isManager } from "./lib/access";
 
 export interface PageDef {
@@ -27,6 +27,7 @@ const once = (load: () => Promise<{ default: Component }>) => {
 export const PAGES: PageDef[] = [
   { id: "overview", path: "/", title: "Обзор", icon: House, group: "", load: once(() => import("./pages/Overview.vue")) },
   { id: "messenger", path: "/messenger", title: "Мессенджер", icon: MessagesSquare, group: "", load: once(() => import("./pages/Messenger.vue")) },
+  { id: "openlines", path: "/openlines", title: "Открытые линии", icon: Headset, group: "CRM", allowed: () => can("openlines", "view"), load: once(() => import("./pages/Openlines.vue")) },
   { id: "leads", path: "/leads", title: "Лиды", icon: Magnet, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Leads.vue")) },
   { id: "deals", path: "/deals", title: "Сделки", icon: Briefcase, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Deals.vue")) },
   { id: "clients", path: "/clients", title: "Компании и контакты", icon: Building2, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Clients.vue")) },

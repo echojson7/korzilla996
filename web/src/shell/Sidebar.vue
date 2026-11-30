@@ -8,6 +8,7 @@ import { PAGES, isAllowed } from "../pages";
 import { route, href } from "../lib/router";
 import { myOpenTasks, myOverdue, newDeals, requestsWaiting } from "../lib/counters";
 import { totalUnread } from "../lib/messenger";
+import { openlinesWaiting } from "../lib/openlines";
 import Brand from "../components/Brand.vue";
 
 const props = defineProps<{ collapsed: boolean; mobileOpen: boolean }>();
@@ -22,8 +23,8 @@ const groups = computed(() => {
   }
   return out;
 });
-const count = (id: string) => (id === "messenger" ? totalUnread.value : id === "tasks" ? myOpenTasks.value.length : id === "deals" ? newDeals.value : id === "requests" ? requestsWaiting.value : 0);
-const hot = (id: string) => (id === "tasks" && myOverdue.value > 0) || id === "messenger";
+const count = (id: string) => (id === "messenger" ? totalUnread.value : id === "tasks" ? myOpenTasks.value.length : id === "deals" ? newDeals.value : id === "requests" ? requestsWaiting.value : id === "openlines" ? openlinesWaiting.value : 0);
+const hot = (id: string) => (id === "tasks" && myOverdue.value > 0) || id === "messenger" || id === "openlines";
 const narrow = computed(() => props.collapsed && !props.mobileOpen);
 </script>
 
