@@ -249,7 +249,8 @@ Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, ac
     Illuminate\Support\Facades\DB::disableQueryLog();
     $parts = parse_url((string) config('services.bitrix24.webhook'));
     $portal = ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '');
-    $steps = $this->option('only') ?: ['tasks', 'task-chats', 'timeline', 'activities', 'openlines', 'flush', 'files'];
+    /* openlines (переписка в текст дела) — не по умолчанию: историю линий переносит раздел «Открытые линии» в свои таблицы. */
+    $steps = $this->option('only') ?: ['tasks', 'task-chats', 'timeline', 'activities', 'flush', 'files'];
     $started = microtime(true);
     $shown = 0.0;
     $import = new App\Support\Bitrix\ImportDiscussions(App\Support\Bitrix\Client::fromConfig(), $portal, function ($label, $done, $total) use ($started, &$shown) {
