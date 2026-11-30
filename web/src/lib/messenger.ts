@@ -86,6 +86,8 @@ export interface ChatMessage {
   forwardedFrom?: number | null;
   /* Переслано: где оригинал — для «Перейти к сообщению». */
   forwardedMsg?: { id: number; chatId: number } | null;
+  /* Диалог открытой линии (дело из Битрикса) — ссылка на переписку. */
+  openline?: number | null;
   body: string | null;
   /* GIF или стикер из пикера (lib/gifs.ts). */
   gif?: GifItem | null;

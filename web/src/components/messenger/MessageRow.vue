@@ -133,6 +133,7 @@ const emit = defineEmits<{
           <p v-else-if="message.body" class="break-words whitespace-pre-wrap">
             <template v-for="(part, i) in parts(message.body)" :key="i"><a v-if="part.link" :href="part.text" target="_blank" rel="noopener noreferrer" class="link break-all" @click.stop>{{ part.text }}</a><span v-else-if="part.mention" class="font-medium text-accent">{{ part.text }}</span><template v-else>{{ part.text }}</template></template>
           </p>
+          <a v-if="message.openline" :href="`#/openlines?tab=closed&open=${message.openline}`" class="link mt-0.5 block text-sm" @click.stop>Открыть переписку</a>
         </template>
         <span class="float-right mt-1 ml-2 flex items-center gap-1 text-[11px] leading-4 text-muted not-italic select-none" :class="onlyEmoji(message.body) ? 'text-xs' : ''">
           <span v-if="message.editedAt && !message.deleted">изм.</span>

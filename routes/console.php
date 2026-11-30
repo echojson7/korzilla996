@@ -491,6 +491,7 @@ Artisan::command('bitrix:openlines {file? : выгрузка настроек, �
         $this->warn('Нет сотрудников с ID Битрикса: '.implode(', ', $report['missing']).' — перенесите сотрудников (bitrix:users) и повторите с --update');
     }
 })->purpose('Открытые линии из Битрикс24: настройки, очереди, вид виджета');
+
 /* Группы и проекты Битрикс24: состав, чат, диск, задачи групп (см. App\Support\Bitrix\ImportGroups). После bitrix:users, bitrix:tasks и bitrix:disk. */
 Artisan::command('bitrix:groups {--no-avatars : без аватаров}', function () {
     ini_set('memory_limit', '512M');
@@ -508,3 +509,21 @@ Artisan::command('bitrix:feed', function () {
     $r = (new App\Support\Bitrix\ImportFeed(App\Support\Bitrix\Client::fromConfig(), fn ($line) => $this->line(sprintf('[%d с] %s', microtime(true) - $started, $line))))->run();
     $this->info("Лента: записей {$r['total']} (новых {$r['new']}, обновлено {$r['updated']}), из них благодарностей {$r['thanks']}, объявлений {$r['announcements']}, опросов {$r['polls']} (перенесены сообщениями: голоса через REST недоступны). Комментариев {$r['comments']} (новых {$r['comments_new']}), файлов {$r['files']} (скачаются при открытии), отметок «прочитано» {$r['reads']}. Авторов нет в портале: {$r['no_author']}.");
 })->purpose('Перенести живую ленту из Битрикс24');
+
+/* Переписка открытых линий из Битрикс24 — в наши диалоги (повторный запуск дописывает новое). */
+Artisan::command('bitrix:openlines-history {--from=1 : с какого сеанса Битрикса} {--to= : по какой (по умолчанию — последний из дел CRM)} {--link : только связать дела в карточках CRM с перенесёнными диалогами}', function () {
+    $import = new \App\Support\Bitrix\ImportOpenlines;
+    if ($this->option('link')) {
+        $this->info('Связано дел: '.$import->linkCards());
+
+        return;
+    }
+    $started = microtime(true);
+    $report = $import->history(\App\Support\Bitrix\Client::fromConfig(), (int) $this->option('from'), $this->option('to') ? (int) $this->option('to') : null,
+        function (int $done, int $last, array $report) use ($started) {
+            if ($done % 500 < 50 || $done >= $last) {
+                $this->line(sprintf('  сеансы до %d из %d: новых %d, сообщений %d (%d с)', $done, $last, $report['sessions'], $report['messages'], microtime(true) - $started));
+            }
+        });
+    $this->info("Диалогов: новых {$report['sessions']}, дописано {$report['updated']}; сообщений {$report['messages']}; пустых номеров {$report['empty']}; без линии {$report['no_line']}; обрезано (больше страницы) {$report['truncated']}; связано дел в карточках {$report['linked']}");
+})->purpose('Перенести переписку открытых линий из Битрикс24');

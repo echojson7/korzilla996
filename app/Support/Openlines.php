@@ -541,6 +541,8 @@ class Openlines
             'id' => $message->id,
             'from' => $message->kind === 'system' ? 'system' : ($message->meta['from'] ?? ($message->user_id ? 'operator' : 'visitor')),
             'userId' => $message->user_id,
+            /* Оператор из Битрикса без учётки в портале — имя оттуда. */
+            'name' => $message->meta['name'] ?? null,
             'body' => $message->trashed() ? null : $message->body,
             'vote' => (bool) ($message->meta['vote'] ?? false),
             'files' => $message->trashed() ? [] : $message->files->map(fn (MessageFile $file) => [

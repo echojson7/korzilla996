@@ -172,4 +172,59 @@ class OpenlinesTest extends TestCase
         $this->assertSame([$anna->id], Openlines::queue($line));
         $this->assertSame(1, (new ImportOpenlines)->config($export)['skipped']);
     }
+
+    public function test_history_import_from_bitrix(): void
+    {
+        $anna = $this->user('Анна Иванова');
+        $anna->forceFill(['bitrix_id' => 188])->save();
+        $line = Openline::query()->create(['title' => 'KORZILLA', 'bitrix_id' => 2]);
+        $history = [
+            'chatId' => 17410,
+            'chat' => ['17410' => ['entityId' => 'livechat|2|17408|4510', 'entityData2' => 'LEAD|0|COMPANY|0|CONTACT|0|DEAL|0']],
+            'users' => ['4510' => ['id' => '4510', 'name' => 'Иван', 'connector' => true, 'bot' => false], '188' => ['id' => '188', 'name' => 'Анна', 'connector' => false]],
+            'message' => [
+                '11' => ['id' => '11', 'senderid' => '4510', 'date' => '2024-09-10T15:34:09+03:00', 'text' => 'Здравствуйте', 'params' => []],
+                '12' => ['id' => '12', 'senderid' => '0', 'date' => '2024-09-10T15:40:00+03:00', 'text' => '[USER=188 REPLACE]Анна Иванова[/USER] начала работу с диалогом', 'params' => []],
+                '13' => ['id' => '13', 'senderid' => '188', 'date' => '2024-09-10T15:41:09+03:00', 'text' => 'Добрый день[br]Чем помочь?', 'params' => []],
+            ],
+            'files' => [],
+            'hasNextPage' => false,
+        ];
+        $client = new class('https://example.test/rest/1/x') extends \App\Support\Bitrix\Client {
+            public array $history = [];
+
+            public function call(string $method, array $params = []): array
+            {
+                return $method === 'batch'
+                    ? ['result' => ['result' => array_intersect_key($this->history, $params['cmd'])]]
+                    : ['result' => [['ASSOCIATED_ENTITY_ID' => '5000']]];
+            }
+        };
+        $client->history = ['s5000' => $history];
+        $report = (new ImportOpenlines)->history($client, 4990, 5010, fn () => null);
+        $this->assertSame(1, $report['sessions']);
+        $this->assertSame(3, $report['messages']);
+        $session = OpenlineSession::query()->where('bitrix_id', 5000)->firstOrFail();
+        $this->assertSame($line->id, $session->openline_id);
+        $this->assertSame($anna->id, $session->operator_id);
+        $this->assertSame(420, $session->answer_seconds);
+        $this->assertSame('closed', $session->status);
+        $this->assertSame('Иван', $session->visitor->name);
+        $this->assertDatabaseHas('messages', ['external_id' => 'ol:12', 'kind' => 'system', 'body' => 'Анна Иванова начала работу с диалогом']);
+
+        /* Повторно — ничего не дублирует. */
+        $again = (new ImportOpenlines)->history($client, 4990, 5010, fn () => null);
+        $this->assertSame(0, $again['messages']);
+        $this->assertSame(1, $again['updated']);
+        $this->assertSame(1, OpenlineSession::query()->count());
+
+        /* Дело в чате лида — ссылка на диалог и привязка. */
+        $this->leadPipeline();
+        $lead = CrmLead::query()->create(['pipeline_id' => CrmPipeline::query()->value('id'), 'stage_id' => DB::table('crm_stages')->value('id'), 'title' => 'Лид']);
+        $chat = \App\Models\Chat::query()->create(['type' => 'group', 'entity' => 'lead:'.$lead->id]);
+        $msg = $chat->messages()->create(['kind' => 'text', 'body' => 'Диалог', 'meta' => ['kind' => 'openline', 'session' => 5000]]);
+        $this->assertSame(1, (new ImportOpenlines)->linkCards());
+        $this->assertSame($session->id, $msg->fresh()->meta['openline_session']);
+        $this->assertSame($lead->id, $session->fresh()->lead_id);
+    }
 }

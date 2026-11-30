@@ -307,7 +307,7 @@ async function createLead() {
 const crmHref = (path: string, id: number) => `#${path}?open=${id}`;
 
 /* ---------- Вид ---------- */
-const who = (one: OlMessage) => (one.from === "visitor" ? opened.value?.session.visitor ?? "Посетитель" : one.from === "bot" ? "Автоответ" : nameOf(one.userId));
+const who = (one: OlMessage) => (one.from === "visitor" ? opened.value?.session.visitor ?? "Посетитель" : one.from === "bot" ? "Автоответ" : one.name || nameOf(one.userId) || "Оператор");
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ru-RU", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) : "");
 const size = (bytes: number) => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`);
 const statusTone = (status: string) => (status === "queued" ? "chip--warning" : status === "active" ? "chip--success" : "chip--default");

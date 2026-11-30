@@ -863,6 +863,8 @@ class MessengerController extends Controller
             'forwardedMsg' => $message->kind === 'text' && ! empty($message->meta['forwarded_msg']) && ! empty($message->meta['forwarded_chat'])
                 ? ['id' => (int) $message->meta['forwarded_msg'], 'chatId' => (int) $message->meta['forwarded_chat']] : null,
             'body' => $deleted ? null : $message->body,
+            /* Дело «Диалог в открытой линии» из Битрикса — ссылка на перенесённую переписку. */
+            'openline' => isset($message->meta['openline_session']) ? (int) $message->meta['openline_session'] : null,
             'gif' => ! $deleted && ($message->kind ?? 'text') === 'text' ? ($message->meta['gif'] ?? null) : null,
             'deleted' => $deleted,
             'replyTo' => ! $deleted && $message->replyTo ? [

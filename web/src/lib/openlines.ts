@@ -47,6 +47,7 @@ export interface OlMessage {
   id: number;
   from: "visitor" | "operator" | "bot" | "system";
   userId: number | null;
+  name?: string | null;
   body: string | null;
   vote: boolean;
   files: OlFile[];
