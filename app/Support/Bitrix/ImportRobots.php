@@ -59,7 +59,27 @@ class ImportRobots
 
     private array $fields = [];
 
-    public function __construct(private bool $activate = false, private bool $update = false, private ?Client $client = null) {}
+    /**
+     * Шаблоны приложения-генератора документов (tmpId) → наши шаблоны
+     * (doc_templates.external_id из crm.documentgenerator). Шаблонов
+     * генератора в Битрикс24 нет — совпадают только эти; остальные DOCX
+     * загружают в «Документы → Шаблоны» и выбирают в роботе.
+     */
+    private const GENERATOR = [
+        '7392' => 't90', '235530' => 't90',  // Лист описи
+        '104834' => 't66',                   // Доработка сайта Счёт-оферта
+    ];
+
+    /** Узлы БП по имени: тип, вид документа генератора. */
+    private array $nodes = [];
+
+    /** Подзадачи: имя шага-задачи → имена шагов, чьи задачи — родители. */
+    private array $parents = [];
+
+    /** Шаги, которые роботами не стали (вебхук «сделать задачу дочерней»): их прежних роботов убрать. */
+    private array $dropped = [];
+
+    public function __construct(private bool $activate = false, private bool $update = false, private ?Client $client = null, private bool $untouched = false) {}
 
     /** @return array{created: int, updated: int, skipped: int, active: int, todo: int, report: array} */
     public function run(array $template): array
@@ -77,22 +97,27 @@ class ImportRobots
 
         $stats = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'active' => 0, 'todo' => 0];
         $robots = [];
-        $ctx = ['category' => null, 'dnf' => [[]], 'stages' => null, 'delay' => null, 'notes' => [], 'each' => false];
+        $ctx = ['category' => null, 'dnf' => [[]], 'stages' => null, 'delay' => null, 'notes' => [], 'each' => false, 'prules' => [], 'once' => null];
         foreach ($template['TEMPLATE'] ?? [] as $node) {
             $this->walk($node, $ctx, $robots);
         }
         foreach ($robots as $robot) {
             $existing = CrmRobot::query()->where('external_ref', $robot['external_ref'])->first();
-            if ($existing && ! $this->update) {
+            /* Правленного руками (updated_at позже created_at) с --untouched не трогаем. */
+            $edited = $existing && $existing->updated_at && $existing->created_at && $existing->updated_at->greaterThan($existing->created_at->copy()->addMinute());
+            if ($existing && (! $this->update || ($this->untouched && $edited))) {
                 $stats['skipped']++;
 
                 continue;
             }
-            $robot['active'] = $this->activate && $robot['complete'];
+            $robot['active'] = $existing && $existing->active ? true : $this->activate && $robot['complete'];
             $complete = $robot['complete'];
-            unset($robot['complete']);
+            unset($robot['complete'], $robot['bitrix_name']);
             if ($existing) {
-                $existing->update($robot);
+                $existing->fill($robot);
+                $existing->created_at = now();
+                $existing->updated_at = now();
+                $existing->save();
                 $stats['updated']++;
             } else {
                 CrmRobot::query()->create($robot + ['entity' => 'deal']);
@@ -101,8 +126,42 @@ class ImportRobots
             $stats[$complete ? 'active' : 'todo']++;
             $this->report[$robot['pipeline_id']][$robot['stage_id']][] = ['title' => $robot['title'], 'type' => $robot['type'], 'complete' => $complete, 'note' => $robot['note']];
         }
+        $this->linkParents();
+        foreach ($this->dropped as $name) {
+            CrmRobot::query()->where('external_ref', 'like', "bp{$this->templateId}:{$name}:%")->delete();
+        }
 
         return $stats + ['report' => $this->report];
+    }
+
+    /** Роботы шага БП по имени (на всех стадиях). */
+    private function robotIds(string $name): array
+    {
+        return CrmRobot::query()->where('external_ref', 'like', "bp{$this->templateId}:{$name}:%")->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** Подзадачи: в настройки задачи — роботы, чьи задачи родительские. */
+    private function linkParents(): void
+    {
+        foreach ($this->parents as $child => $parents) {
+            $ids = [];
+            foreach (array_unique($parents) as $parent) {
+                $ids = array_merge($ids, $this->robotIds($parent));
+            }
+            if (! $ids) {
+                continue;
+            }
+            foreach (CrmRobot::query()->where('external_ref', 'like', "bp{$this->templateId}:{$child}:%")->get() as $robot) {
+                $settings = $robot->settings ?? [];
+                if (($settings['parent_robots'] ?? null) == $ids) {
+                    continue;
+                }
+                $settings['parent_robots'] = array_values(array_unique($ids));
+                $robot->settings = $settings;
+                $robot->timestamps = false;
+                $robot->save();
+            }
+        }
     }
 
     /** XML_ID вариантов списков — из Битрикс24 по вебхуку, если он есть. */
@@ -136,6 +195,15 @@ class ImportRobots
     private function learn(array $node): void
     {
         $p = $node['Properties'] ?? [];
+        if (! empty($node['Name'])) {
+            $kind = null;
+            if (str_starts_with((string) ($node['Type'] ?? ''), 'rest_')) {
+                $external = self::GENERATOR[(string) ($p['tmpId'] ?? '')] ?? null;
+                $kind = ($external ? \Illuminate\Support\Facades\DB::table('doc_templates')->where('external_id', $external)->value('kind') : null)
+                    ?? $this->kindOf((string) ($p['Title'] ?? ''));
+            }
+            $this->nodes[(string) $node['Name']] = ['type' => (string) ($node['Type'] ?? ''), 'kind' => $kind];
+        }
         $rules = (array) ($p['fieldcondition'] ?? []);
         if (($node['Type'] ?? '') === 'IfElseBranchActivity' && count($rules) === 1) {
             [$field, $op, $value] = array_pad(array_values((array) $rules[0]), 3, '');
@@ -212,8 +280,22 @@ class ImportRobots
             $p = $branch['Properties'] ?? [];
             $rules = $p['fieldcondition'] ?? $p['propertyvariablecondition'] ?? null;
             $inner = $ctx;
-            if ($rules) {
-                [$dnf, $category, $notes] = $this->condition($rules, isset($p['propertyvariablecondition']));
+            if (! empty($p['mixedcondition'])) {
+                /* Условие на товар из шага «для каждого товара» (название строки товаров). */
+                [$prules, $notes] = $this->productRules((array) $p['mixedcondition']);
+                $category = null;
+                if ($ctx['each']) {
+                    $dnf = [[]];
+                    $inner['prules'] = array_merge($inner['prules'], $prules);
+                } else {
+                    $dnf = [$prules];
+                }
+                $previous[] = [[]];
+            } elseif ($rules) {
+                [$dnf, $category, $notes, $once] = $this->condition($rules, isset($p['propertyvariablecondition']));
+                if ($once) {
+                    $inner['once'] = $once;
+                }
                 $previous[] = $dnf;
             } else {
                 /* «Иначе»: отрицание прежних веток, если они простые. */
@@ -247,11 +329,16 @@ class ImportRobots
     /** @return array{0: array, 1: ?string, 2: string[]} DNF, воронка, пометки */
     private function condition(array $rules, bool $variables): array
     {
-        $groups = [[]];
+        /* Группы «или», в каждой — варианты «и» (переменная может дать несколько). */
+        $groups = [[[]]];
         $category = null;
         $notes = [];
+        $once = null;
         foreach ($rules as $i => $rule) {
             [$field, $op, $value, $join] = array_pad(array_values((array) $rule), 4, '0');
+            if ($i > 0 && (string) $join === '1') {
+                $groups[] = [[]];
+            }
             if (! $variables && $field === 'CATEGORY_ID' && $op === '=') {
                 $category = (string) $value;
 
@@ -263,13 +350,25 @@ class ImportRobots
 
                 continue;
             }
-            if ($i > 0 && (string) $join === '1') {
-                $groups[] = [];
+            if (isset($one['once'])) {
+                $once = $one['once'];
+
+                continue;
             }
-            $groups[count($groups) - 1][] = $one;
+            $last = count($groups) - 1;
+            $groups[$last] = $this->and($groups[$last], $one['dnf'] ?? [[$one]]);
+        }
+        $dnf = [];
+        foreach ($groups as $group) {
+            foreach ($group as $and) {
+                $dnf[] = $and;
+            }
+        }
+        if (in_array([], $dnf, true)) {
+            $dnf = [[]];
         }
 
-        return [array_values(array_filter($groups, fn ($g) => $g !== [])) ?: [[]], $category, $notes];
+        return [$dnf ?: [[]], $category, $notes, $once];
     }
 
     /** Правило по полю сделки или пояснение, почему не перенеслось. */
@@ -305,15 +404,70 @@ class ImportRobots
         return ['field' => $key, 'op' => $op, 'value' => $value];
     }
 
-    /** Переменные БП: известна только «количество товаров». */
+    /**
+     * Переменные БП → условия по сделке: «количество товаров»; unikDesign
+     * («уникальный дизайн» — в товарах есть «страниц» и «графических»);
+     * seo — поле компании «Заказчик на SEO»; akt («задача на акт уже
+     * была») — робот «только один раз для сделки».
+     */
     private function variableRule(string $name, string $op, string $value): array|string
     {
         if (in_array($name, ['countItem', 'Variable1'], true)) {
             return ['field' => 'products_count', 'op' => $op, 'value' => $value];
         }
+        if ($name === 'unikDesign') {
+            $yes = [[['field' => 'products', 'op' => 'contain', 'value' => 'страниц'], ['field' => 'products', 'op' => 'contain', 'value' => 'графических']]];
+            $no = [[['field' => 'products', 'op' => '!contain', 'value' => 'страниц']], [['field' => 'products', 'op' => '!contain', 'value' => 'графических']]];
+            $truthy = ($op === '=' && $value === 'Y') || ($op === '!=' && $value !== 'Y');
+
+            return ['dnf' => $truthy ? $yes : $no];
+        }
+        if ($name === 'seo' && in_array($op, ['empty', '!empty'], true)) {
+            return ['field' => 'company.uf_crm_1720165453661', 'op' => $op, 'value' => ''];
+        }
+        if ($name === 'akt' && $op === '=' && $value === 'N') {
+            return ['once' => 'bp'.$this->templateId.':akt'];
+        }
 
         return "Условие на переменную БП «{$name}» не перенесено — задайте условие по полю сделки.";
     }
+
+    /** Условия на название товара (mixedcondition по RowProductName). */
+    private function productRules(array $rules): array
+    {
+        $out = [];
+        $notes = [];
+        foreach ($rules as $rule) {
+            $field = (string) ($rule['field'] ?? '');
+            $op = (string) ($rule['operator'] ?? '');
+            if ($field !== 'RowProductName' || ! in_array($op, ['contain', '!contain', '=', '!='], true)) {
+                $notes[] = "Условие на {$field} из другого шага БП не перенесено.";
+
+                continue;
+            }
+            $out[] = ['field' => 'product', 'op' => $op, 'value' => (string) ($rule['value'] ?? '')];
+        }
+
+        return [$out, $notes];
+    }
+
+    /** Вид документа по названию шага генератора. */
+    private function kindOf(string $title): string
+    {
+        $t = mb_strtolower(str_replace('ё', 'е', $title));
+
+        return match (true) {
+            str_contains($t, 'оферт') => 'offer',
+            str_contains($t, 'лист') && str_contains($t, 'опис') => 'inventory',
+            str_contains($t, 'допник') || str_contains($t, 'соглашен') => 'agreement',
+            str_contains($t, 'прием') || str_contains($t, 'акт') => 'act',
+            str_contains($t, 'договор') => 'contract',
+            default => 'other',
+        };
+    }
+
+    /** Как вид документа зовётся в подстановке: {{Номер договора}}. */
+    private const KIND_WORD = ['contract' => 'договора', 'offer' => 'оферты', 'invoice' => 'счёта', 'act' => 'акта', 'inventory' => 'листа описи', 'agreement' => 'допсоглашения', 'quote' => 'кп'];
 
     private function and(array $a, array $b): array
     {
@@ -367,7 +521,7 @@ class ImportRobots
         $p = $node['Properties'] ?? [];
         $title = trim((string) ($p['Title'] ?? $type)) ?: $type;
         $notes = $ctx['notes'];
-        if ($ctx['each']) {
+        if ($ctx['each'] && $type !== 'Task2Activity') {
             $notes[] = 'В Битрикс24 этот шаг выполнялся для каждого товара сделки — здесь один раз.';
         }
         $complete = true;
@@ -396,6 +550,13 @@ class ImportRobots
                     'needs_review' => ($f['TASK_CONTROL'] ?? 'N') === 'Y',
                     'checklist' => implode("\n", array_filter(array_map(fn ($one) => is_array($one) ? (string) ($one['TITLE'] ?? $one['title'] ?? '') : (string) $one, (array) ($p['CheckListItems'] ?? [])))),
                 ];
+                if ($ctx['each']) {
+                    $settings['each_product'] = true;
+                    $settings['product_rules'] = $ctx['prules'] ? array_map(fn ($r) => $r + ['join' => 'and'], $ctx['prules']) : null;
+                }
+                if (preg_match('/^\{=(A[0-9_]+):TaskId\}$/', trim((string) ($f['PARENT_ID'] ?? '')), $m)) {
+                    $this->parents[(string) ($node['Name'] ?? '')][] = $m[1];
+                }
                 break;
             case 'IMNotifyActivity':
             case 'ImMessageActivity':
@@ -439,6 +600,13 @@ class ImportRobots
                 $settings = ['values' => $rows];
                 break;
             case 'WebHookActivity':
+                /* «Сделать задачу дочерней» в журнале — у нас подзадача прямо в роботе задачи. */
+                if (preg_match('/method=tasksetparrent&parrenttaskID=\{=(A[0-9_]+):TaskId\}&taskID=\{=(A[0-9_]+):TaskId\}/', (string) ($p['Handler'] ?? ''), $m)) {
+                    $this->parents[$m[2]][] = $m[1];
+                    $this->dropped[] = (string) ($node['Name'] ?? '');
+
+                    return;
+                }
                 $robotType = 'webhook';
                 $settings = ['url' => $this->text(trim((string) ($p['Handler'] ?? '')), $complete, $notes), 'method' => 'POST', 'body' => ''];
                 break;
@@ -478,7 +646,74 @@ class ImportRobots
                 }
                 $notes[] = 'Компания копируется из исходной сделки, только если включить «Скопировать».';
                 break;
+            case 'MailActivity':
+                $robotType = 'mail';
+                $to = [];
+                $toUsers = [];
+                foreach (array_merge((array) ($p['MailUserToArray'] ?? []), preg_split('/[,;]\s*/', (string) ($p['MailUserTo'] ?? ''))) as $one) {
+                    $one = trim((string) $one);
+                    if ($one === '') {
+                        continue;
+                    }
+                    if (str_contains($one, 'ASSIGNED_BY_EMAIL') || $one === 'author') {
+                        $toUsers[] = 'responsible';
+                    } elseif (preg_match('/^user_(\d+)$/', $one)) {
+                        $toUsers = array_merge($toUsers, $this->who($one, $complete, $notes, true));
+                    } else {
+                        $to[] = $this->text(str_replace(['{=Document:COMPANY.EMAIL}', '{=Document:CONTACT.EMAIL}', '{=Document:EMAIL}'], ['{{Почта компании}}', '{{Почта контакта}}', '{{Почта контакта}}'], $one), $complete, $notes);
+                    }
+                }
+                $settings = [
+                    'to' => implode(', ', array_unique($to)),
+                    'to_users' => array_values(array_unique($toUsers)),
+                    'subject' => $this->text((string) ($p['MailSubject'] ?? ''), $complete, $notes),
+                    'text' => $this->text((string) ($p['MailText'] ?? ''), $complete, $notes),
+                    'attach' => '',
+                ];
+                if (! $to && ! $toUsers) {
+                    $complete = false;
+                    $notes[] = 'Не разобран получатель письма.';
+                }
+                break;
+            case 'CrmConvertDocumentActivity':
+                $robotType = 'invoice';
+                $settings = ['responsible' => $this->who($p['Responsible'] ?? 'author', $complete, $notes), 'title' => '', 'pay_days' => ''];
+                break;
+            case 'CrmAddProductRow':
+                $robotType = 'products';
+                $product = \App\Models\CrmProduct::query()->where('external_id', (string) ($p['ProductId'] ?? ''))->first();
+                $settings = ['mode' => 'add', 'product_id' => $product?->id, 'quantity' => (string) (($p['RowQuantity'] ?? '') ?: '1'), 'price' => (string) ($p['RowPriceAccount'] ?? ''), 'recalc' => true];
+                if (! $product) {
+                    $complete = false;
+                    $notes[] = 'Товар Битрикс24 №'.($p['ProductId'] ?? '?').' не найден среди перенесённых.';
+                }
+                break;
+            case 'CrmRemoveProductRow':
+                $robotType = 'products';
+                $settings = ['mode' => 'clear', 'recalc' => true];
+                break;
+            case 'StartWorkflowActivity':
+                if ((string) ($p['TemplateId'] ?? '') === '716') {
+                    $robotType = 'register';
+                    $settings = ['kind' => 'contract', 'document_robots' => [], 'comment' => ''];
+                    break;
+                }
+                $complete = false;
+                $notes[] = 'Запуск другого БП Битрикс24 (шаблон №'.($p['TemplateId'] ?? '?').').';
+                break;
             default:
+                if (str_starts_with($type, 'rest_') && isset($p['tmpId'])) {
+                    $robotType = 'document';
+                    $external = self::GENERATOR[(string) $p['tmpId']] ?? null;
+                    $template = $external ? \Illuminate\Support\Facades\DB::table('doc_templates')->where('external_id', $external)->first() : null;
+                    $settings = ['template_id' => $template?->id, 'my_company' => 'auto', 'stamps' => null];
+                    if (! $template) {
+                        $complete = false;
+                        $notes[] = 'Шаблона «'.$title.'» (приложение-генератор, шаблон '.$p['tmpId'].') в портале нет: загрузите DOCX в «Документы → Шаблоны» и выберите его здесь.';
+                    }
+                    $notes[] = 'Своя компания (ООО или ИП) — по полю «Способ оплаты».';
+                    break;
+                }
                 $complete = false;
                 $notes[] = match (true) {
                     str_starts_with($type, 'rest_') => 'В Битрикс24 здесь приложение-генератор делало документ (договор/акт) по шаблону '.($p['tmpId'] ?? '?').'. Перенесите шаблон в документы портала.',
@@ -501,8 +736,12 @@ class ImportRobots
             $complete = false;
             $notes[] = 'Условие из Битрикс24 слишком сложное — задайте вручную.';
         }
+        if ($ctx['once']) {
+            $settings['once'] = true;
+            $settings['once_key'] = $ctx['once'];
+        }
         /* Любая пометка (кроме справочной) — перенесён не целиком: робот ждёт проверки. */
-        if (array_filter($notes, fn ($n) => ! str_starts_with($n, 'Компания копируется'))) {
+        if (array_filter($notes, fn ($n) => ! str_starts_with($n, 'Компания копируется') && ! str_starts_with($n, 'Своя компания'))) {
             $complete = false;
         }
         $name = (string) ($node['Name'] ?? md5(json_encode($p)));
@@ -604,6 +843,23 @@ class ImportRobots
             return '{=Document:'.$code.'}';
         }, $text);
         $text = str_replace('{=System:Now}', '{{Сегодня}}', $text);
+        /* Значения других шагов: номер/дата/ссылка документа генератора, строка товара. */
+        $text = preg_replace_callback('/\{=(A[0-9_]+):(docNumber|docDate|publicLink|RowProductName|RowSumAccount|RowPriceAccount|RowQuantity)\}/', function ($m) {
+            $node = $this->nodes[$m[1]] ?? null;
+            if (! $node) {
+                return $m[0];
+            }
+            if (str_starts_with($node['type'], 'rest_')) {
+                $word = self::KIND_WORD[$node['kind'] ?? ''] ?? 'документа';
+
+                return '{{'.['docNumber' => 'Номер', 'docDate' => 'Дата', 'publicLink' => 'Ссылка'][$m[2]].' '.$word.'}}';
+            }
+            if ($node['type'] === 'CrmGetProductRowActivity') {
+                return '{{'.['RowProductName' => 'Товар', 'RowSumAccount' => 'Сумма товара', 'RowPriceAccount' => 'Цена товара', 'RowQuantity' => 'Количество товара'][$m[2]].'}}';
+            }
+
+            return $m[0];
+        }, $text);
         if (preg_match_all('/\{=(A[0-9_]+|Variable|Template|Constant):([^}]+)\}/', $text, $all)) {
             $complete = false;
             foreach (array_unique($all[0]) as $one) {

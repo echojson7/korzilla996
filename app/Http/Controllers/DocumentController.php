@@ -141,8 +141,15 @@ class DocumentController extends Controller
         abort_unless(Access::allows($me, 'documents', 'register'), 403, 'Нет права отправлять договоры на регистрацию');
         [$one, $deal] = $this->document($me, $document);
         abort_unless($deal, 422, 'Договор не привязан к сделке');
+        $this->sendToRegistration($one, $deal, $me, trim((string) $request->input('comment')));
+
+        return response()->json(['data' => $this->row(DB::table('crm_documents')->find($one->id), $me)]);
+    }
+
+    /** Договор → юристу на регистрацию (кнопка в карточке и робот «Отправить договор на регистрацию»). */
+    public function sendToRegistration(object $one, CrmDeal $deal, User $me, string $comment = ''): void
+    {
         abort_if(in_array($one->status, ['review', 'approved'], true), 422, $one->status === 'review' ? 'Договор уже на регистрации' : 'Договор уже зарегистрирован');
-        $comment = trim((string) $request->input('comment'));
         DB::table('crm_documents')->where('id', $one->id)->update(['status' => 'review', 'registered_by' => $me->id, 'registered_at' => now(), 'reviewed_by' => null, 'reviewed_at' => null, 'review_comment' => null, 'updated_at' => now()]);
         Generator::log($one->id, $me->id, 'review', $comment ?: null);
         CrmDealHistory::query()->create(['deal_id' => $deal->id, 'user_id' => $me->id, 'field' => 'document', 'old' => null, 'new' => '«'.$one->title.'» отправлен на регистрацию', 'created_at' => now()]);
@@ -152,8 +159,6 @@ class DocumentController extends Controller
             .'[Открыть реестр договоров]('.$this->url('/documents?status=review&open='.$one->id).') · [Сделка «'.$deal->title.'»]('.$this->url('/deals?open='.$deal->id).')';
         Notify::send(array_diff($this->lawyers(), [$me->id]), $me->id, $text);
         $this->changed($deal);
-
-        return response()->json(['data' => $this->row(DB::table('crm_documents')->find($one->id), $me)]);
     }
 
     public function approve(Request $request, int $document): JsonResponse
@@ -433,6 +438,20 @@ class DocumentController extends Controller
         $requisite = $deal->company_id ? Values::defaultRequisite('company', (int) $deal->company_id) : null;
 
         return $requisite?->company_name ?: ($deal->company ?: ($deal->contact ?: null));
+    }
+
+    /** Своя компания по полю «Способ оплаты» сделки (ООО или ИП), как в форме «Создать документ». */
+    public function myCompanyFor(CrmDeal $deal): ?object
+    {
+        $payment = $this->paymentLabel($deal);
+        $found = null;
+        foreach (DB::table('crm_companies')->where('is_mine', true)->orderBy('title')->get() as $one) {
+            if ($payment && self::sameName($payment, $one->payment_label ?: $one->title)) {
+                $found = $one;
+            }
+        }
+
+        return $found;
     }
 
     private function paymentLabel(CrmDeal $deal): ?string

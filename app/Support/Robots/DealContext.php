@@ -31,6 +31,8 @@ class DealContext
         'contact' => ['Контакт', 'string'],
         'products' => ['Товары (названия)', 'string'],
         'products_count' => ['Количество товаров', 'number'],
+        'product' => ['Товар (в роботе «для каждого товара»)', 'string'],
+        'company.uf_crm_1720165453661' => ['Компания: заказчик на SEO', 'string'],
         'close_date' => ['Дата завершения', 'date'],
         'comments' => ['Комментарий', 'text'],
     ];
@@ -40,7 +42,22 @@ class DealContext
         'ID', 'Название', 'Сумма', 'Валюта', 'Воронка', 'Стадия', 'Ответственный', 'Почта ответственного', 'Создатель',
         'Компания', 'Телефон компании', 'Почта компании', 'Сайт компании', 'Контакт', 'Телефон контакта', 'Почта контакта',
         'Товары', 'Количество товаров', 'Дата завершения', 'Комментарий', 'Ссылка', 'Сегодня',
+        'Номер документа', 'Дата документа', 'Ссылка документа', 'Номер договора', 'Дата договора', 'Ссылка договора',
+        'Товар', 'Цена товара', 'Количество товара', 'Сумма товара',
     ];
+
+    /**
+     * Документы сделки в подстановках: {{Номер договора}}, {{Дата акта}},
+     * {{Ссылка листа описи}}… — последний документ этого вида по сделке;
+     * «документа» — последний любой. Вид — doc_templates.kind.
+     */
+    public const DOC_KINDS = [
+        'документа' => null, 'договора' => 'contract', 'оферты' => 'offer', 'счёт-оферты' => 'offer', 'счета' => 'invoice', 'счёта' => 'invoice',
+        'акта' => 'act', 'листа описи' => 'inventory', 'допсоглашения' => 'agreement', 'допника' => 'agreement', 'кп' => 'quote',
+    ];
+
+    /** Текущий товар сделки, когда робот работает «для каждого товара». */
+    public ?object $productRow = null;
 
     private ?Collection $fields = null;
 
@@ -88,6 +105,17 @@ class DealContext
             ->orderBy('sort')->orderBy('id')->pluck('name')->map(fn ($name) => (string) $name)->all();
     }
 
+    private static function money(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+    }
+
+    /** Строки товаров сделки целиком (для «каждого товара»). */
+    public function productRows(): array
+    {
+        return DB::table('crm_product_rows')->where('owner_type', 'deal')->where('owner_id', $this->deal->id)->orderBy('sort')->orderBy('id')->get()->all();
+    }
+
     /** Значение для условия: число, строка, id или массив id. */
     public function value(string $key): mixed
     {
@@ -105,9 +133,53 @@ class DealContext
             'contact' => $this->contactRecord?->name ?? $deal->contact,
             'products' => implode("\n", $this->products()),
             'products_count' => count($this->products()),
+            'product' => $this->productRow?->name,
             'close_date' => $deal->close_date?->toDateString(),
             'comments' => $deal->comments,
-            default => ($deal->fields ?? [])[$key] ?? null,
+            default => str_starts_with($key, 'company.') ? $this->companyField(substr($key, 8)) : (($deal->fields ?? [])[$key] ?? null),
+        };
+    }
+
+    /** Поле компании сделки (UF_* из Битрикс24 лежат в fields как есть). */
+    private function companyField(string $code): mixed
+    {
+        $fields = $this->companyRecord?->fields ?? [];
+
+        return $fields[$code] ?? $fields[strtoupper($code)] ?? $fields[strtolower($code)] ?? null;
+    }
+
+    /** Последний документ сделки (вида $kind или любой). */
+    public function document(?string $kind): ?object
+    {
+        $query = DB::table('crm_documents')->where('owner_type', 'deal')->where('owner_id', $this->deal->id);
+        if ($kind) {
+            $query->where('kind', $kind);
+        }
+
+        return $query->orderByDesc('id')->first();
+    }
+
+    private function documentText(string $key): ?string
+    {
+        if (! preg_match('/^(номер|дата|ссылка)\s+(.+)$/u', str_replace('ё', 'е', $key), $m)) {
+            return null;
+        }
+        $kinds = [];
+        foreach (self::DOC_KINDS as $name => $kind) {
+            $kinds[str_replace('ё', 'е', $name)] = $kind;
+        }
+        if (! array_key_exists($m[2], $kinds)) {
+            return null;
+        }
+        $doc = $this->document($kinds[$m[2]]);
+        if (! $doc) {
+            return '';
+        }
+
+        return match ($m[1]) {
+            'номер' => (string) ($doc->number ?: $doc->id),
+            'дата' => \Illuminate\Support\Carbon::parse($doc->created_at)->format('d.m.Y'),
+            default => rtrim((string) config('app.url'), '/').'/index.php/api/crm/documents/'.$doc->id.'/file',
         };
     }
 
@@ -142,7 +214,11 @@ class DealContext
             'комментарий' => (string) $deal->comments,
             'ссылка' => rtrim((string) config('app.url'), '/').'/portal/#/deals?open='.$deal->id,
             'сегодня' => now()->format('d.m.Y'),
-            default => null,
+            'товар' => (string) ($this->productRow?->name ?? ''),
+            'цена товара' => $this->productRow ? self::money((float) $this->productRow->price) : '',
+            'количество товара' => $this->productRow ? self::money((float) $this->productRow->quantity) : '',
+            'сумма товара' => $this->productRow ? self::money((float) $this->productRow->price * (float) $this->productRow->quantity - (float) $this->productRow->discount_sum) : '',
+            default => $this->documentText(mb_strtolower($key)),
         };
         if ($core !== null) {
             return $core;

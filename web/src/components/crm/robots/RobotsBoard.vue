@@ -6,7 +6,7 @@
 import { computed, ref, watch } from "vue";
 import {
   Bell, Bot, Clock, CopyPlus, GripVertical, Info, ListChecks, ListFilter, MessageSquare, PencilLine, Plus, ArrowRightLeft,
-  UserRoundCog, Webhook, Zap, CircleCheck, ChevronLeft,
+  UserRoundCog, Webhook, Zap, CircleCheck, ChevronLeft, FileText, Stamp, Mail, Receipt, Package,
 } from "@lucide/vue";
 import type { Component } from "vue";
 import Popover from "../../Popover.vue";
@@ -36,6 +36,7 @@ const total = computed(() => ({ robots: robots.list.filter((one) => one.active).
 const ICONS: Record<string, Component> = {
   task: ListChecks, notify: Bell, chat: MessageSquare, field: PencilLine, stage: ArrowRightLeft, responsible: UserRoundCog,
   deal: CopyPlus, webhook: Webhook, bitrix: Info,
+  document: FileText, register: Stamp, mail: Mail, invoice: Receipt, products: Package,
 };
 const TRIGGER_ICONS: Record<string, Component> = { task_done: CircleCheck, field: ListFilter, webhook: Webhook };
 const titleOf = (code: string) => dateFields.value.find((one) => one.key === code)?.title ?? fieldTitle(code);

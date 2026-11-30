@@ -56,6 +56,15 @@ class RobotController extends Controller
             'keys' => collect(DealContext::KEYS)->map(fn ($one, $key) => ['key' => $key, 'title' => $one[0], 'type' => $one[1]])->values(),
             'placeholders' => DealContext::PLACEHOLDERS,
             'ops' => Conditions::OPS,
+            /* Справочники для действий «документ», «регистрация», «письмо», «товары». */
+            'docTemplates' => DB::table('doc_templates')->where('active', true)->whereNotNull('path')->orderBy('sort')->orderBy('name')->get(['id', 'name', 'kind'])
+                ->map(fn ($one) => ['id' => (int) $one->id, 'name' => $one->name, 'kind' => $one->kind])->values(),
+            'docKinds' => \App\Support\Documents\Numerator::KINDS,
+            'myCompanies' => DB::table('crm_companies')->where('is_mine', true)->orderBy('title')->get(['id', 'title'])
+                ->map(fn ($one) => ['id' => (int) $one->id, 'title' => $one->title])->values(),
+            'products' => DB::table('crm_products')->where('active', true)->orderBy('name')->get(['id', 'name', 'price'])
+                ->map(fn ($one) => ['id' => (int) $one->id, 'name' => $one->name, 'price' => (float) $one->price])->values(),
+            'mailReady' => \App\Support\Settings::mailReady(),
             'can' => ['edit' => $canEdit],
         ]]);
     }
@@ -235,6 +244,12 @@ class RobotController extends Controller
         $type = $data['type'] ?? $robot?->type;
         if (array_key_exists('settings', $data) && in_array($type, ['stage', 'deal'], true) && ! empty($data['settings']['stage_id'])) {
             abort_unless(CrmStage::query()->whereKey((int) $data['settings']['stage_id'])->exists(), 422, 'Нет такой стадии');
+        }
+        if (array_key_exists('settings', $data) && $type === 'document' && ! empty($data['settings']['template_id'])) {
+            abort_unless(DB::table('doc_templates')->where('id', (int) $data['settings']['template_id'])->exists(), 422, 'Нет такого шаблона документа');
+        }
+        if (array_key_exists('settings', $data) && $type === 'products' && ($data['settings']['mode'] ?? 'add') === 'add' && ! empty($data['settings']['product_id'])) {
+            abort_unless(DB::table('crm_products')->where('id', (int) $data['settings']['product_id'])->exists(), 422, 'Нет такого товара');
         }
         if (array_key_exists('settings', $data) && strlen(json_encode($data['settings'] ?? [])) > 60000) {
             abort(422, 'Слишком большие настройки робота');

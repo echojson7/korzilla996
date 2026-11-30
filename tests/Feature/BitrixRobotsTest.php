@@ -67,8 +67,9 @@ class BitrixRobotsTest extends TestCase
         $notify = CrmRobot::query()->where('type', 'notify')->firstOrFail();
         $this->assertSame([['field' => 'uf_crm_1547064684753', 'op' => '=', 'value' => '68', 'join' => 'and']], $notify->conditions);
 
-        $doc = CrmRobot::query()->where('type', 'bitrix')->firstOrFail();
+        $doc = CrmRobot::query()->where('type', 'document')->firstOrFail();
         $this->assertFalse($doc->active);
+        $this->assertNull($doc->settings['template_id']);
         $this->assertSame('1', $doc->conditions[0]['value']);
         $this->assertStringContainsString('7396', $doc->note);
 

@@ -183,9 +183,19 @@ class Automation
 
             return true;
         }
+        if (self::alreadyDone($robot, $deal->id, $run->id)) {
+            $finish('skipped', 'Уже выполнялся для этой сделки');
+
+            return true;
+        }
         $actor = $run->user_id ? User::query()->find($run->user_id) : null;
         try {
-            $result = (new Actions($ctx, $robot, $actor, $depth))->run();
+            $action = new Actions($ctx, $robot, $actor, $depth);
+            $result = $action->run();
+            if ($action->ref) {
+                $run->ref_type = $action->ref[0];
+                $run->ref_id = $action->ref[1];
+            }
             $finish('done', $result);
             self::log($deal, $actor, 'robot', $robot->title, $result);
         } catch (\Throwable $error) {
@@ -196,6 +206,39 @@ class Automation
         Realtime::changed('deal', DealAccess::audience([$deal->id => $deal->ownerIds()]));
 
         return (int) CrmDeal::query()->whereKey($deal->id)->value('stage_id') === (int) $run->stage_id;
+    }
+
+    /**
+     * «Только один раз для сделки»: робот (или любой робот с тем же ключом
+     * once_key — так в БП Битрикс24 переменная «akt» не давала поставить
+     * задачу на акт дважды) уже выполнялся для сделки.
+     */
+    private static function alreadyDone(CrmRobot $robot, int $dealId, int $runId): bool
+    {
+        $settings = $robot->settings ?? [];
+        if (empty($settings['once'])) {
+            return false;
+        }
+        $key = trim((string) ($settings['once_key'] ?? ''));
+        $robots = $key === '' ? [$robot->id] : CrmRobot::query()->where('pipeline_id', $robot->pipeline_id)->get(['id', 'settings'])
+            ->filter(fn (CrmRobot $one) => ! empty(($one->settings ?? [])['once']) && trim((string) (($one->settings ?? [])['once_key'] ?? '')) === $key)
+            ->pluck('id')->push($robot->id)->unique()->all();
+
+        return CrmRobotRun::query()->where('entity', 'deal')->where('entity_id', $dealId)->whereIn('robot_id', $robots)
+            ->where('status', 'done')->where('id', '!=', $runId)->exists();
+    }
+
+    /** Что сделал последний выполненный запуск одного из роботов для сделки (id задачи, документа…). */
+    public static function lastRef(int $dealId, array $robotIds, string $type): ?int
+    {
+        $robotIds = array_values(array_filter(array_map('intval', $robotIds)));
+        if (! $robotIds) {
+            return null;
+        }
+        $id = CrmRobotRun::query()->where('entity', 'deal')->where('entity_id', $dealId)->whereIn('robot_id', $robotIds)
+            ->where('status', 'done')->where('ref_type', $type)->orderByDesc('id')->value('ref_id');
+
+        return $id ? (int) $id : null;
     }
 
     /* ---------- Смена стадии роботом и триггером ---------- */

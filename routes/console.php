@@ -283,7 +283,7 @@ Artisan::command('bitrix:lead-settings', function () {
  * Файл — выгрузка bizproc.workflow.template.list (bp-templates.json). Роботы приходят
  * выключенными; --active включает перенесённые целиком. Сначала crm:import-bitrix и bitrix:users.
  */
-Artisan::command('bitrix:robots {file? : bp-templates.json} {--template=260 : номер шаблона БП} {--active : включить перенесённых целиком} {--update : переписать уже перенесённых} {--report= : куда записать отчёт (Markdown)}', function () {
+Artisan::command('bitrix:robots {file? : bp-templates.json} {--template=260 : номер шаблона БП} {--active : включить перенесённых целиком} {--update : переписать уже перенесённых} {--untouched : с --update — только тех, что не правили руками} {--report= : куда записать отчёт (Markdown)}', function () {
     $file = $this->argument('file') ?: (getenv('HOME') ?: '').'/korzillax-env/bitrix24-export/bp-templates.json';
     $list = is_file($file) ? json_decode(file_get_contents($file), true) : null;
     $template = collect($list ?? [])->firstWhere('ID', (string) $this->option('template')) ?? collect($list ?? [])->firstWhere('ID', (int) $this->option('template'));
@@ -297,7 +297,7 @@ Artisan::command('bitrix:robots {file? : bp-templates.json} {--template=260 : н
     } catch (Throwable) {
         $client = null;
     }
-    $result = (new App\Support\Bitrix\ImportRobots((bool) $this->option('active'), (bool) $this->option('update'), $client))->run($template);
+    $result = (new App\Support\Bitrix\ImportRobots((bool) $this->option('active'), (bool) $this->option('update'), $client, (bool) $this->option('untouched')))->run($template);
     $this->info("Роботов создано: {$result['created']}, обновлено: {$result['updated']}, уже были: {$result['skipped']}. Перенесены целиком: {$result['active']}, ждут настройки: {$result['todo']}.");
     if ($path = $this->option('report')) {
         $pipelines = App\Models\CrmPipeline::query()->with('stages')->get()->keyBy('id');

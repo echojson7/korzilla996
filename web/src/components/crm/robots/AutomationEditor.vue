@@ -53,6 +53,11 @@ const defaults: Record<string, Record<string, any>> = {
   responsible: { users: [], mode: "first" },
   deal: { stage_id: "", title: "{{Название}}", responsible: ["responsible"], copy: true, values: [] },
   webhook: { url: "", method: "GET", body: "" },
+  document: { template_id: "", my_company: "auto", stamps: null },
+  register: { kind: "contract", document_robots: [], comment: "" },
+  mail: { to: "{{Почта компании}}", to_users: [], subject: "", text: "", attach: "" },
+  invoice: { responsible: ["responsible"], title: "", pay_days: "" },
+  products: { mode: "add", product_id: "", quantity: "1", price: "", recalc: true },
   task_done: { title: "" },
   field_trigger: { fields: [] },
 };
@@ -76,6 +81,25 @@ const auditors = list("auditors");
 const to = list("to");
 const from = list("from");
 const users = list("users");
+const toUsers = list("to_users");
+
+/* Роботы этой воронки, которые ставят задачу или делают документ: на них ссылаются подзадача и регистрация. */
+const robotsOfType = (type: string) => computed(() => robots.list.filter((one) => one.type === type && one.id !== props.item.id)
+  .map((one) => ({ id: one.id, label: `${pipeline.value?.stages.find((st) => st.id === one.stageId)?.title ?? "?"} → ${one.title}` })));
+const taskRobots = robotsOfType("task");
+const docRobots = robotsOfType("document");
+/* Выбор одного робота, а в настройках — список (перенос из Битрикс24 кладёт туда того же робота на нескольких стадиях). */
+const refPick = (key: string) => computed({
+  get: () => ((s[key] ?? []) as number[])[0] ?? "",
+  set: (value: number | "") => (s[key] = value === "" ? [] : [value]),
+});
+const parentPick = refPick("parent_robots");
+const docPick = refPick("document_robots");
+const once = computed({ get: () => !!s.once, set: (value: boolean) => (s.once = value) });
+const stampsPick = computed({
+  get: () => (s.stamps === null || s.stamps === undefined || s.stamps === "" ? "default" : s.stamps ? "yes" : "no"),
+  set: (value: string) => (s.stamps = value === "default" ? null : value === "yes"),
+});
 
 const fieldDef = (key: string) => writableFields.value.find((one) => one.key === key);
 const addValue = () => (s.values = [...(s.values ?? []), { field: writableFields.value[0]?.key ?? "title", value: "" }]);
@@ -157,6 +181,7 @@ async function remove() {
       </div>
       <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
         <span class="inline-flex items-center gap-2"><Checkbox v-model="draft.active" label="Включён" :disabled="!editable" />{{ isRobot ? "Робот включён" : "Триггер включён" }}</span>
+        <span v-if="isRobot && !typeIs('bitrix')" class="inline-flex items-center gap-2"><Checkbox v-model="once" label="Один раз" :disabled="!editable" />Только один раз для сделки</span>
         <span v-if="!isRobot" class="inline-flex items-center gap-2"><Checkbox v-model="draft.allowBack" label="Можно назад" :disabled="!editable" />Возвращать сделку на эту стадию с более поздних</span>
       </div>
       <p v-if="item.note" class="flex gap-2 rounded-xl bg-warning/10 p-3 text-sm"><Info class="mt-0.5 size-4 shrink-0 text-warning" /><span class="whitespace-pre-line">{{ item.note }}</span></p>
@@ -189,6 +214,18 @@ async function remove() {
         </div>
         <label class="flex flex-col gap-1 text-sm">Чек-лист — пункт в строке<textarea v-model="s.checklist" class="textarea text-sm" rows="3" :disabled="!editable" /></label>
         <span class="inline-flex items-center gap-2 text-sm"><Checkbox v-model="s.needs_review" label="Принять работу" :disabled="!editable" />Принять работу после завершения</span>
+        <label class="flex flex-col gap-1 text-sm">Подзадача к задаче
+          <UiSelect v-model="parentPick" :disabled="!editable">
+            <option value="">Нет, обычная задача</option>
+            <option v-for="one in taskRobots" :key="one.id" :value="one.id">Поставленной роботом «{{ one.label }}»</option>
+          </UiSelect>
+        </label>
+        <span class="inline-flex items-center gap-2 text-sm"><Checkbox v-model="s.each_product" label="Для каждого товара" :disabled="!editable" />Отдельная задача на каждый товар сделки</span>
+        <div v-if="s.each_product" class="flex flex-col gap-1.5 text-sm">
+          <span>Только для товаров, где <span class="text-muted">(пусто — для всех; ключ «Товар»)</span></span>
+          <ConditionEditor :model-value="s.product_rules ?? []" :pipeline-id="robots.pipelineId" :disabled="!editable" @update:model-value="(v: Rule[]) => (s.product_rules = v.length ? v : null)" />
+          <span class="text-xs text-muted">В названии и описании: «Товар», «Цена товара», «Количество товара», «Сумма товара».</span>
+        </div>
       </template>
 
       <template v-else-if="isRobot && typeIs('notify')">
@@ -260,6 +297,93 @@ async function remove() {
         <p class="text-xs text-muted">Подстановки в адресе кодируются для ссылки сами.</p>
       </template>
 
+      <template v-else-if="isRobot && typeIs('document')">
+        <label class="flex flex-col gap-1 text-sm">Шаблон
+          <UiSelect v-model.number="s.template_id" :disabled="!editable">
+            <option value="" disabled>Выберите шаблон</option>
+            <option v-for="one in robots.docTemplates" :key="one.id" :value="one.id">{{ one.name }}</option>
+          </UiSelect>
+        </label>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="flex flex-col gap-1 text-sm">От своей компании
+            <UiSelect v-model="s.my_company" :disabled="!editable">
+              <option value="auto">По полю «Способ оплаты» сделки</option>
+              <option v-for="one in robots.myCompanies" :key="one.id" :value="String(one.id)">{{ one.title }}</option>
+            </UiSelect>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">Печать и подпись
+            <UiSelect v-model="stampsPick" :disabled="!editable">
+              <option value="default">Как в шаблоне</option>
+              <option value="yes">Ставить</option>
+              <option value="no">Не ставить</option>
+            </UiSelect>
+          </label>
+        </div>
+        <p class="text-xs text-muted">Документ появится в карточке сделки (PDF). Номер, дата и ссылка — в подстановках следующих роботов: «Номер договора», «Дата договора», «Ссылка договора» (или «…документа» — последний любой). Шаблоны загружают в «Документы → Шаблоны».</p>
+      </template>
+
+      <template v-else-if="isRobot && typeIs('register')">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="flex flex-col gap-1 text-sm">Какой документ
+            <UiSelect v-model="docPick" :disabled="!editable">
+              <option value="">Последний документ вида ниже</option>
+              <option v-for="one in docRobots" :key="one.id" :value="one.id">Сделанный роботом «{{ one.label }}»</option>
+            </UiSelect>
+          </label>
+          <label class="flex flex-col gap-1 text-sm">Вид документа
+            <UiSelect v-model="s.kind" :disabled="!editable"><option v-for="(text, key) in robots.docKinds" :key="key" :value="key">{{ text }}</option></UiSelect>
+          </label>
+        </div>
+        <label class="flex flex-col gap-1 text-sm">Комментарий юристу<TemplateInput v-model="s.comment" multiline :rows="2" label="Комментарий юристу" :disabled="!editable" /></label>
+        <p class="text-xs text-muted">Юрист получит уведомление, договор появится в реестре «Договоры» со статусом «На регистрации».</p>
+      </template>
+
+      <template v-else-if="isRobot && typeIs('mail')">
+        <p v-if="!robots.mailReady" class="flex gap-2 rounded-xl bg-warning/10 p-3 text-sm"><Info class="mt-0.5 size-4 shrink-0 text-warning" />Почта портала не настроена: письма не уйдут, пока владелец не включит её в «Настройки → Почта».</p>
+        <label class="flex flex-col gap-1 text-sm">Кому — адреса через запятую<TemplateInput v-model="s.to" label="Адреса" placeholder="{{Почта компании}}" :disabled="!editable" /></label>
+        <label class="flex flex-col gap-1 text-sm">И сотрудникам на их почту<SpecPicker v-model="toUsers" label="Сотрудники" :disabled="!editable" /></label>
+        <label class="flex flex-col gap-1 text-sm">Тема<TemplateInput v-model="s.subject" label="Тема письма" :disabled="!editable" /></label>
+        <label class="flex flex-col gap-1 text-sm">Текст<TemplateInput v-model="s.text" multiline :rows="5" label="Текст письма" :disabled="!editable" /></label>
+        <label class="flex flex-col gap-1 text-sm">Вложить документ сделки
+          <UiSelect v-model="s.attach" :disabled="!editable">
+            <option value="">Без вложения</option>
+            <option value="any">Последний любой</option>
+            <option v-for="(text, key) in robots.docKinds" :key="key" :value="key">Последний: {{ text }}</option>
+          </UiSelect>
+        </label>
+        <p class="text-xs text-muted">Ответ на письмо придёт ответственному за сделку.</p>
+      </template>
+
+      <template v-else-if="isRobot && typeIs('invoice')">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label class="flex flex-col gap-1 text-sm">Ответственный<SpecPicker v-model="responsible" single label="Ответственный" :disabled="!editable" /></label>
+          <label class="flex flex-col gap-1 text-sm">Оплатить за, раб. дней<input v-model="s.pay_days" class="input text-sm" placeholder="без срока" :disabled="!editable" /></label>
+        </div>
+        <label class="flex flex-col gap-1 text-sm">Название<TemplateInput v-model="s.title" label="Название счёта" placeholder="Счёт по сделке «{{Название}}»" :disabled="!editable" /></label>
+        <p class="text-xs text-muted">Счёт на сумму сделки с её товарами, клиент — компания и контакт сделки. Появится в блоке «Счета» карточки.</p>
+      </template>
+
+      <template v-else-if="isRobot && typeIs('products')">
+        <label class="flex flex-col gap-1 text-sm">Что сделать
+          <UiSelect v-model="s.mode" :disabled="!editable">
+            <option value="add">Добавить товар</option>
+            <option value="clear">Удалить все товары</option>
+          </UiSelect>
+        </label>
+        <template v-if="s.mode !== 'clear'">
+          <label class="flex flex-col gap-1 text-sm">Товар
+            <UiSelect v-model.number="s.product_id" :disabled="!editable">
+              <option value="" disabled>Выберите товар</option>
+              <option v-for="one in robots.products" :key="one.id" :value="one.id">{{ one.name }}</option>
+            </UiSelect>
+          </label>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="flex flex-col gap-1 text-sm">Количество<input v-model="s.quantity" class="input text-sm" :disabled="!editable" /></label>
+            <label class="flex flex-col gap-1 text-sm">Цена<input v-model="s.price" class="input text-sm" placeholder="из каталога" :disabled="!editable" /></label>
+          </div>
+        </template>
+        <span class="inline-flex items-center gap-2 text-sm"><Checkbox v-model="s.recalc" label="Пересчитать сумму" :disabled="!editable" />Пересчитать сумму сделки по товарам</span>
+      </template>
       <template v-else-if="!isRobot && typeIs('task_done')">
         <label class="flex flex-col gap-1 text-sm">Название задачи содержит (необязательно)<input v-model="s.title" class="input text-sm" placeholder="Любая задача по сделке" :disabled="!editable" /></label>
       </template>
