@@ -33,7 +33,7 @@ const narrow = computed(() => props.collapsed && !props.mobileOpen);
   </Transition>
   <nav
     class="glass on-photo fixed inset-y-0 left-0 z-40 flex flex-col transition-[width,transform] duration-200 lg:static lg:z-auto lg:translate-x-0"
-    :class="[narrow ? 'w-[56px] min-w-[56px] max-w-[56px]' : 'w-[220px] min-w-[220px] max-w-[220px]', mobileOpen ? 'translate-x-0' : '-translate-x-full']"
+    :class="[narrow ? 'w-[56px] min-w-[56px] max-w-[56px]' : 'w-[240px] min-w-[240px] max-w-[240px]', mobileOpen ? 'translate-x-0' : '-translate-x-full']"
     aria-label="Разделы портала"
   >
     <div class="relative flex h-14 shrink-0 items-center justify-center" :class="narrow ? 'px-0' : 'px-3.5'">
