@@ -12,6 +12,7 @@ import SearchBox from "../components/SearchBox.vue";
 import Segmented from "../components/Segmented.vue";
 import Modal from "../components/messenger/Modal.vue";
 import ChatFace from "../components/messenger/ChatFace.vue";
+import PortalSettings from "../components/settings/PortalSettings.vue";
 import { api, ApiError, type Level } from "../lib/api";
 import { auth, refreshSession } from "../lib/session";
 import { isOwner } from "../lib/access";
@@ -48,10 +49,19 @@ const errorText = (error: unknown) => (error instanceof ApiError ? error.first :
 const meId = computed(() => auth.me?.id ?? 0);
 const owner = computed(() => isOwner());
 
-const tab = computed(() => (route.value.query.get("tab") === "roles" ? "roles" : "staff"));
+const TABS = ["staff", "roles", "general", "mail", "gifs"] as const;
+type Tab = (typeof TABS)[number];
+const tab = computed<Tab>(() => {
+  const want = route.value.query.get("tab") as Tab | null;
+  return want && TABS.includes(want) ? want : "staff";
+});
+const portalTab = computed(() => (tab.value === "general" || tab.value === "mail" || tab.value === "gifs" ? tab.value : null));
 const tabs = computed(() => [
   { key: "staff", label: "Сотрудники", count: state.value?.users.filter((one) => one.active).length },
   { key: "roles", label: "Роли и права", count: state.value?.roles.length },
+  { key: "general", label: "Общие" },
+  { key: "mail", label: "Почта" },
+  { key: "gifs", label: "GIF" },
 ]);
 
 /* ---------- Сотрудники ---------- */
@@ -275,7 +285,8 @@ const usersOf = (role: RoleItem) => plural(role.users, "сотрудник", "с
     </PageHead>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-4 md:px-5 photo-scroll">
-      <p v-if="loading" class="on-photo py-16 text-center">Загрузка…</p>
+      <PortalSettings v-if="portalTab" :tab="portalTab" />
+      <p v-else-if="loading" class="on-photo py-16 text-center">Загрузка…</p>
       <p v-else-if="failed" class="on-photo py-16 text-center">{{ failed }}</p>
 
       <!-- Сотрудники и роли -->

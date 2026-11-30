@@ -93,6 +93,7 @@ class AuthController extends Controller
                 'manager' => \App\Support\Access::isManager($user),
                 'owner' => \App\Support\Access::isOwner($user),
             ] : null,
+            'portal' => SettingsController::brand(),
             'csrf' => csrf_token(),
         ];
     }

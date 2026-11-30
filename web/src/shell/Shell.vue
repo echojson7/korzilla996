@@ -13,6 +13,7 @@ import { views, pageOf, warmUp, PAGES, isAllowed } from "../pages";
 import NoAccess from "../components/NoAccess.vue";
 import { href } from "../lib/router";
 import { local } from "../lib/prefs";
+import { brand } from "../lib/session";
 
 const collapsed = local("collapsed", false);
 const mobileOpen = ref(false);
@@ -25,8 +26,8 @@ const closed = computed(() => {
   return one && !isAllowed(one) ? one : null;
 });
 /* Непрочитанные — числом в заголовке вкладки, как в Telegram Web. */
-watch(() => [route.value.path, totalUnread.value] as const, ([path, unread]) => {
-  document.title = `${unread ? `(${unread > 99 ? "99+" : unread}) ` : ""}${closed.value ? "Нет доступа" : pageOf(path).title} — Korzilla CRM`;
+watch(() => [route.value.path, totalUnread.value, brand.name] as const, ([path, unread, name]) => {
+  document.title = `${unread ? `(${unread > 99 ? "99+" : unread}) ` : ""}${closed.value ? "Нет доступа" : pageOf(path).title} — ${name}`;
 }, { immediate: true });
 
 const onKey = (event: KeyboardEvent) => {

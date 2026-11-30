@@ -6,6 +6,7 @@ use App\Models\CrmDeal;
 use App\Models\CrmDealHistory;
 use App\Models\User;
 use App\Support\Access;
+use App\Support\Settings;
 use App\Support\DealAccess;
 use App\Support\Documents\Generator;
 use App\Support\Documents\Numerator;
@@ -16,7 +17,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -116,9 +116,9 @@ class DocumentController extends Controller
         $path = ($data['format'] ?? 'pdf') === 'docx' && $one->docx_path ? $one->docx_path : $one->path;
         $disk = Storage::disk('local');
         abort_unless($path && $disk->exists($path), 422, 'Файла нет');
-        abort_if(in_array(config('mail.default'), ['log', 'array'], true), 422, 'Почта портала не настроена: письма не уходят. Нужны настройки SMTP.');
+        abort_unless(Settings::mailReady(), 422, 'Почта портала не настроена: письма не уходят. Владелец или администратор включает её в «Настройки → Почта».');
         $name = preg_replace('~\.(pdf|docx)$~', '', (string) $one->file_name).'.'.pathinfo($path, PATHINFO_EXTENSION);
-        Mail::raw($data['text'] ?? '', function ($mail) use ($data, $disk, $path, $name, $me) {
+        Settings::mailer()->raw($data['text'] ?? '', function ($mail) use ($data, $disk, $path, $name, $me) {
             $mail->to($data['to'])->subject($data['subject'])->attach($disk->path($path), ['as' => $name]);
             if ($me->email) {
                 $mail->replyTo($me->email, $me->name);
@@ -359,7 +359,7 @@ class DocumentController extends Controller
             'emails' => $out,
             'subject' => $one->title.($deal && $deal->company ? ' — '.$deal->company : ''),
             'text' => "Здравствуйте!\n\nНаправляем документ «".$one->title."» во вложении.\n\nС уважением,\n".$me->name.($me->position ? ', '.$me->position : ''),
-            'mailReady' => ! in_array(config('mail.default'), ['log', 'array'], true),
+            'mailReady' => Settings::mailReady(),
         ]]);
     }
 

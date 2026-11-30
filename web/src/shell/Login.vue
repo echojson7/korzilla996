@@ -5,7 +5,7 @@
 import { computed, ref } from "vue";
 import { Eye, EyeOff, Lock, Moon, Sun, User } from "@lucide/vue";
 import { login, ApiError } from "../lib/api";
-import { auth } from "../lib/session";
+import { auth, brand } from "../lib/session";
 import { backdrop, fullPhoto, theme } from "../lib/look";
 import Brand from "../components/Brand.vue";
 
@@ -112,7 +112,7 @@ async function submit() {
       </section>
 
       <footer class="login__foot">
-        <span>© {{ year }} Korzilla CRM</span>
+        <span>© {{ year }} {{ brand.name }}</span>
         <button
           type="button"
           class="login__theme"

@@ -78,16 +78,22 @@ export interface Me {
   owner?: boolean;
 }
 export type Level = "none" | "own" | "dept" | "all";
+/* Название и логотип портала (Настройки → Общие); logo — путь API или null. */
+export interface PortalBrand { name: string; logo: string | null }
 interface AuthState {
   admin: Me | null;
+  portal?: PortalBrand;
   csrf: string;
 }
+/* Последнее, что прислал сервер: lib/session кладёт это в реактивный brand. */
+export let portalBrand: PortalBrand | null = null;
 
 /* undefined — сервера нет (сборка открыта без Laravel): портал на демо. */
 export async function session(): Promise<Me | null | undefined> {
   try {
     const state = await api<AuthState>("GET", "auth");
     csrf = state.csrf;
+    if (state.portal) portalBrand = state.portal;
     return state.admin;
   } catch {
     return undefined;

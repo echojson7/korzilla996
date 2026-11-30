@@ -11,6 +11,18 @@
  * в норме, через сколько минут после начала считается опоздание.
  */
 return [
+    /* Название и логотип в меню, на входе и в заголовке вкладки. Меняются в
+       «Настройках» портала (App\Support\Settings), здесь — по умолчанию. */
+    'name' => env('PORTAL_NAME', 'Korzilla CRM'),
+    'logo' => null,
+
+    /* Почта: enabled и encryption (ssl | tls | none) задаются в «Настройках»;
+       пока их там нет, работает MAIL_* из .env. */
+    'mail' => [
+        'enabled' => null,
+        'encryption' => null,
+    ],
+
     'timezone' => env('PORTAL_TIMEZONE', 'Europe/Moscow'),
 
     'timeman' => [

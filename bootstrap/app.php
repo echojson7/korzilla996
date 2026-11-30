@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ApplySettings;
 use App\Http\Middleware\CheckSignIn;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         /* Входа отдельной страницей нет: гость уходит на портал, там форма. */
         $middleware->redirectGuestsTo(fn (Request $request) => $request->getBasePath().'/portal/index.html');
+        /* Настройки портала (почта, пояс, GIF…) из базы — до всего остального. */
+        $middleware->prepend(ApplySettings::class);
         /* Выход на других устройствах при смене пароля и выключении учётки. */
         $middleware->web(append: [CheckSignIn::class]);
         /* Внешний вебхук триггера CRM приходит без сессии и токена формы. */

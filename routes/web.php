@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccessController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CrmClientController;
@@ -49,6 +50,16 @@ Route::prefix('api')->group(function () {
         Route::patch('users/{user}', 'updateUser');
         Route::post('users/{user}/password', 'password');
     });
+
+    /* Общие настройки портала: название, логотип, пояс, почта, GIF (владелец и администраторы). */
+    Route::prefix('settings')->middleware('auth')->controller(SettingsController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::patch('/', 'update');
+        Route::post('mail/test', 'testMail')->middleware('throttle:10,1');
+        Route::post('logo', 'uploadLogo');
+        Route::delete('logo', 'deleteLogo');
+    });
+    Route::get('portal/logo/{version}', [SettingsController::class, 'logo'])->where('version', '[a-z0-9]+');
 
     /* Профили сотрудников и аватары. */
     Route::middleware('auth')->controller(ProfileController::class)->group(function () {
