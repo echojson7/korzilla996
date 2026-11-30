@@ -2,7 +2,9 @@
    каждые несколько секунд (счётчики в меню и колонка справа), открытый
    чат — чаще и только изменениями с прошлого раза (since). */
 
-import { computed, reactive, ref, shallowRef, watch } from "vue";
+import { computed, reactive, ref, shallowRef, watch, type Component } from "vue";
+import { Briefcase, ListChecks, Megaphone, MessagesSquare, UserRound, Users, Workflow } from "@lucide/vue";
+import { local } from "./prefs";
 import { on, startRealtime, live as rtLive } from "./realtime";
 import { api, upload, ApiError } from "./api";
 import { auth, refreshSession } from "./session";
@@ -765,3 +767,30 @@ export function messageHref(chatId: number, id: number) {
   const kind = entityOf(chatById(chatId)?.entity);
   return kind ? `${kind.href}&msg=${msg}` : href("/messenger", { chat: chatId, msg });
 }
+
+/* Папки слева от списка чатов (как в Битрикс24). Чат попадает в одну папку
+   по типу и сущности; «Все» показывает всё. */
+export interface ChatFolder {
+  id: string;
+  label: string;
+  icon: Component;
+}
+export const folders: ChatFolder[] = [
+  { id: "all", label: "Все", icon: MessagesSquare },
+  { id: "direct", label: "Личные", icon: UserRound },
+  { id: "group", label: "Группы", icon: Users },
+  { id: "task", label: "Задачи", icon: ListChecks },
+  { id: "deal", label: "Сделки", icon: Briefcase },
+  { id: "process", label: "Процессы", icon: Workflow },
+  { id: "channel", label: "Каналы", icon: Megaphone },
+];
+export function folderOf(chat: ChatItem): string {
+  if (chat.changelog) return "channel";
+  const kind = (chat.entity ?? "").split(":")[0];
+  if (kind === "task" || kind === "project") return "task";
+  if (kind === "deal") return "deal";
+  if (kind === "process") return "process";
+  return chat.type === "direct" ? "direct" : "group";
+}
+/* Выбранная папка запоминается между заходами. */
+export const folder = local<string>("messenger.folder", "all");

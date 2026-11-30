@@ -5,8 +5,9 @@ import { computed, ref } from "vue";
 import { MessagesSquare } from "@lucide/vue";
 import ChatList from "../components/messenger/ChatList.vue";
 import Conversation from "../components/messenger/Conversation.vue";
+import ChatFolders from "../components/messenger/ChatFolders.vue";
 import NewChat from "../components/messenger/NewChat.vue";
-import { enabled } from "../lib/messenger";
+import { enabled, folder } from "../lib/messenger";
 import { pageRoute, setQuery } from "../lib/router";
 /* Свой адрес: фоновый раздел не реагирует на чужие ?open и фильтры. */
 const route = pageRoute();
@@ -29,8 +30,9 @@ const open = (id: number | null) => setQuery({ chat: id }, { replace: false });
       <p class="mt-1 text-sm text-muted">Откройте портал на стенде и войдите под своей учёткой.</p>
     </div>
     <div v-else class="sheet flex min-h-0 flex-1 overflow-hidden rounded-2xl shadow-surface">
-      <aside class="w-full shrink-0 border-separator md:w-[340px] md:border-r" :class="selected ? 'hidden md:block' : ''">
-        <ChatList :selected="selected" @open="open" @create="creating = true" />
+      <aside class="flex w-full shrink-0 border-separator md:w-[412px] md:border-r" :class="selected ? 'hidden md:flex' : ''">
+        <ChatFolders v-model="folder" />
+        <ChatList class="min-w-0 flex-1" :selected="selected" @open="open" @create="creating = true" />
       </aside>
       <div class="min-w-0 flex-1" :class="selected ? '' : 'hidden md:flex'">
         <Conversation v-if="selected" :chat-id="selected" back @back="open(null)" />

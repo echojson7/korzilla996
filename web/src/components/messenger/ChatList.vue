@@ -7,7 +7,7 @@ import { SquarePen, Pin, Check, CheckCheck, BellRing, BellOff } from "@lucide/vu
 const ChatMenu = defineAsyncComponent(() => import("./ChatMenu.vue"));
 import SearchBox from "../SearchBox.vue";
 import ChatFace from "./ChatFace.vue";
-import { chats, ready, meId, people, when, startDirect, typingIn, prefetch, canNotify, askNotify, type ChatItem } from "../../lib/messenger";
+import { chats, ready, folder, folderOf, meId, people, when, startDirect, typingIn, prefetch, canNotify, askNotify, type ChatItem } from "../../lib/messenger";
 import { toast } from "../../lib/toast";
 
 const props = defineProps<{ selected: number | null }>();
@@ -17,7 +17,9 @@ const menu = ref<{ chat: ChatItem; x: number; y: number } | null>(null);
 
 const visible = computed(() => {
   const words = q.value.trim().toLowerCase();
-  return words ? chats.value.filter((one) => one.title.toLowerCase().includes(words)) : chats.value;
+  /* Поиск — по всем чатам, без папки. */
+  if (words) return chats.value.filter((one) => one.title.toLowerCase().includes(words));
+  return folder.value === "all" ? chats.value : chats.value.filter((one) => folderOf(one) === folder.value);
 });
 /* В поиске — и сотрудники, с кем чата ещё нет. */
 const strangers = computed(() => {
@@ -121,6 +123,7 @@ void props;
           </li>
         </ul>
       </template>
+      <p v-if="ready && chats.length && !q && !visible.length" class="py-10 text-center text-sm text-muted">В этой папке чатов нет</p>
       <p v-if="ready && chats.length && q && !visible.length && !strangers.length" class="py-10 text-center text-sm text-muted">Ничего не нашлось</p>
     </div>
     <ChatMenu v-if="menu" :key="menu.chat.id" :chat="menu.chat" :x="menu.x" :y="menu.y" @close="menu = null" />
