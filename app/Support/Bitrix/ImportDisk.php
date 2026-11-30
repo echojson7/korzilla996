@@ -87,11 +87,13 @@ class ImportDisk
         } elseif ($kind === 'common') {
             $storage = Disk::common();
         } else {
-            $storage = Disk::makeStorage(['kind' => 'group', 'name' => Disk::cleanName((string) $row['NAME']) ?: 'Группа']);
+            $storage = $this->retry(fn () => Disk::makeStorage(['kind' => 'group', 'name' => Disk::cleanName((string) $row['NAME']) ?: 'Группа', 'bitrix_id' => $id]));
             $this->members($storage, (int) $row['ENTITY_ID']);
+
+            return $storage;
         }
         $storage->bitrix_id = $id;
-        $storage->save();
+        $this->retry(fn () => $storage->save());
 
         return $storage;
     }
@@ -106,7 +108,7 @@ class ImportDisk
         foreach ($rows as $one) {
             $user = $this->users[(int) ($one['USER_ID'] ?? 0)] ?? null;
             if ($user) {
-                Disk::grant($storage, null, 'user', (string) $user, in_array($one['ROLE'] ?? '', ['A', 'E'], true) ? 'full' : 'edit');
+                $this->retry(fn () => Disk::grant($storage, null, 'user', (string) $user, in_array($one['ROLE'] ?? '', ['A', 'E'], true) ? 'full' : 'edit'));
             }
         }
     }
@@ -154,7 +156,10 @@ class ImportDisk
         $ids = array_map(fn ($one) => (int) $one[1]['ID'], $rows);
         $known = DiskObject::query()->whereIn('bitrix_id', $ids ?: [0])->get(['id', 'bitrix_id', 'path', 'storage_id', 'type'])->keyBy('bitrix_id');
         $walk = [];
-        DB::transaction(function () use ($rows, $known, &$walk) {
+        /* При повторе после «база занята» — с того же места: карта папок и счётчики как до пачки. */
+        [$folders, $report] = [$this->folders, $this->report];
+        $this->retry(fn () => DB::transaction(function () use ($rows, $known, &$walk, $folders, $report) {
+            [$walk, $this->folders, $this->report] = [[], $folders, $report];
             foreach ($rows as [$parentB24, $row]) {
                 $parent = $this->folders[$parentB24] ?? null;
                 if (! $parent) {
@@ -204,7 +209,7 @@ class ImportDisk
                 $this->report['files']++;
                 $this->report['bytes'] += $size;
             }
-        });
+        }));
 
         return $walk;
     }
@@ -236,6 +241,22 @@ class ImportDisk
                     }
                 }
             });
+    }
+
+    /** База занята другим писателем — подождать и повторить (до 10 раз). */
+    private function retry(callable $work)
+    {
+        for ($try = 1; ; $try++) {
+            try {
+                return $work();
+            } catch (\Illuminate\Database\QueryException $error) {
+                if ($try >= 10 || ! str_contains($error->getMessage(), 'database is locked')) {
+                    throw $error;
+                }
+                $this->say('База занята, жду…');
+                sleep(2 * $try);
+            }
+        }
     }
 
     private function time(?string $value): ?Carbon
