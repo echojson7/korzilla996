@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        /* Виджет открытых линий — без сессии и CSRF (routes/openlines.php). */
+        then: fn () => \Illuminate\Support\Facades\Route::middleware('api')->group(base_path('routes/openlines.php')),
     )
     ->withMiddleware(function (Middleware $middleware): void {
         /* Входа отдельной страницей нет: гость уходит на портал, там форма. */

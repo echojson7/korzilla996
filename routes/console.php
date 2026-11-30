@@ -457,3 +457,36 @@ Artisan::command('bitrix:telephony', function () {
         $this->line($key.': '.$value);
     }
 })->purpose('Перенести линии и внутренние номера сотрудников из Битрикс24');
+/* Открытые линии (App\Support\Openlines): очередь — следующему оператору, автозакрытие. */
+Artisan::command('openlines:sweep', function () {
+    $n = \App\Support\Openlines::sweep();
+    if ($n) {
+        $this->info('Диалогов обработано: '.$n);
+    }
+})->purpose('Открытые линии: передать непринятые диалоги следующему оператору, закрыть забытые');
+
+Schedule::command('openlines:sweep')->everyMinute()->withoutOverlapping(5);
+
+/* Telegram-боты линий без вебхука (портал по HTTP): забрать сообщения. */
+Artisan::command('openlines:telegram {--seconds=50}', function () {
+    $n = \App\Support\Telegram::poll((int) $this->option('seconds'));
+    if ($n) {
+        $this->info('Сообщений из Telegram: '.$n);
+    }
+})->purpose('Открытые линии: забрать сообщения Telegram-ботов (getUpdates)');
+
+Schedule::command('openlines:telegram')->everyMinute()->withoutOverlapping(2)->runInBackground();
+
+Artisan::command('bitrix:openlines {file? : выгрузка настроек, по умолчанию ~/korzillax-env/bitrix24-export/openlines-config.json} {--update : переписать уже перенесённые линии}', function () {
+    $file = $this->argument('file') ?: (getenv('HOME').'/korzillax-env/bitrix24-export/openlines-config.json');
+    if (! is_file($file)) {
+        $this->error('Нет файла '.$file);
+
+        return 1;
+    }
+    $report = (new \App\Support\Bitrix\ImportOpenlines)->config(json_decode(file_get_contents($file), true) ?: [], (bool) $this->option('update'));
+    $this->info("Линий: новых {$report['created']}, обновлено {$report['updated']}, пропущено {$report['skipped']}; операторов в очередях: {$report['operators']}");
+    if ($report['missing']) {
+        $this->warn('Нет сотрудников с ID Битрикса: '.implode(', ', $report['missing']).' — перенесите сотрудников (bitrix:users) и повторите с --update');
+    }
+})->purpose('Открытые линии из Битрикс24: настройки, очереди, вид виджета');

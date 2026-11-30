@@ -63,6 +63,11 @@ class Access
                 'general' => ['title' => 'Писать в общий чат', 'levels' => self::FLAG],
                 'moderate' => ['title' => 'Удалять чужие сообщения, править и чистить чужие чаты', 'levels' => self::FLAG],
             ]],
+            'openlines' => ['title' => 'Открытые линии', 'actions' => [
+                'view' => ['title' => 'Видеть диалоги (свои — своих линий и свои)', 'levels' => ['none', 'own', 'all']],
+                'answer' => ['title' => 'Отвечать посетителям, принимать и переводить диалоги', 'levels' => self::FLAG],
+                'settings' => ['title' => 'Настраивать линии, очередь и виджет', 'levels' => self::FLAG],
+            ]],
             'calendar' => ['title' => 'Календарь', 'actions' => [
                 'view' => ['title' => 'Видеть личные календари коллег', 'levels' => self::SCOPE],
                 'create' => ['title' => 'Создавать события и приглашать', 'levels' => self::FLAG],
@@ -104,6 +109,7 @@ class Access
             'staff' => ['view' => 'all', 'edit' => 'none'],
             'messenger' => ['chats' => 'all', 'general' => 'all', 'moderate' => 'none'],
             'requests' => ['view' => 'own', 'create' => 'all', 'settings' => 'none'],
+            'openlines' => ['view' => 'own', 'answer' => 'all', 'settings' => 'none'],
             'processes' => ['view' => 'all', 'start' => 'all', 'templates' => 'none'],
             'calendar' => ['view' => 'dept', 'create' => 'all', 'edit' => 'own', 'manage' => 'none'],
             'timeman' => ['use' => 'all', 'view' => 'own', 'edit' => 'none'],

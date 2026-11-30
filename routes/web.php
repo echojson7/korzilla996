@@ -79,6 +79,28 @@ Route::prefix('api')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login']);
     Route::post('auth/logout', [AuthController::class, 'logout']);
 
+    /* Открытые линии: диалоги операторов и настройки линий (App\Support\Openlines). */
+    Route::prefix('openlines')->middleware('auth')->controller(\App\Http\Controllers\OpenlineController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('sessions', 'sessions');
+        Route::get('sessions/{session}', 'show')->whereNumber('session');
+        Route::get('sessions/{session}/messages', 'messages')->whereNumber('session');
+        Route::post('sessions/{session}/messages', 'send')->whereNumber('session');
+        Route::post('sessions/{session}/accept', 'accept')->whereNumber('session');
+        Route::post('sessions/{session}/skip', 'skip')->whereNumber('session');
+        Route::post('sessions/{session}/transfer', 'transfer')->whereNumber('session');
+        Route::post('sessions/{session}/close', 'close')->whereNumber('session');
+        Route::post('sessions/{session}/read', 'read')->whereNumber('session');
+        Route::patch('sessions/{session}/crm', 'crmLink')->whereNumber('session');
+        Route::post('sessions/{session}/lead', 'createLead')->whereNumber('session');
+        Route::get('crm-search', 'crmSearch');
+        Route::get('files/{file}', 'file')->whereNumber('file');
+        Route::get('lines', 'lines');
+        Route::post('lines', 'storeLine');
+        Route::patch('lines/{line}', 'updateLine')->whereNumber('line');
+        Route::delete('lines/{line}', 'destroyLine')->whereNumber('line');
+    });
+
     /* Общий канал обновлений (real-time), см. App\Support\Realtime. */
     Route::get('realtime', [RealtimeController::class, 'sync'])->middleware('auth');
 
@@ -316,3 +338,4 @@ Route::prefix('api')->group(function () {
         Route::get('editor-images/{name}', 'image');
     });
 });
+
