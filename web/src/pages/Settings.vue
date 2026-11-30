@@ -49,17 +49,16 @@ const errorText = (error: unknown) => (error instanceof ApiError ? error.first :
 const meId = computed(() => auth.me?.id ?? 0);
 const owner = computed(() => isOwner());
 
-const TABS = ["staff", "roles", "general", "mail", "gifs"] as const;
+const TABS = ["staff", "roles", "mail", "gifs"] as const;
 type Tab = (typeof TABS)[number];
 const tab = computed<Tab>(() => {
   const want = route.value.query.get("tab") as Tab | null;
   return want && TABS.includes(want) ? want : "staff";
 });
-const portalTab = computed(() => (tab.value === "general" || tab.value === "mail" || tab.value === "gifs" ? tab.value : null));
+const portalTab = computed(() => (tab.value === "mail" || tab.value === "gifs" ? tab.value : null));
 const tabs = computed(() => [
   { key: "staff", label: "Сотрудники", count: state.value?.users.filter((one) => one.active).length },
   { key: "roles", label: "Роли и права", count: state.value?.roles.length },
-  { key: "general", label: "Общие" },
   { key: "mail", label: "Почта" },
   { key: "gifs", label: "GIF" },
 ]);

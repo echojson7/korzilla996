@@ -1,27 +1,25 @@
-<!-- Общие настройки портала (вкладки «Общие», «Почта», «GIF» в «Настройках»):
+<!-- Настройки портала (вкладки «Почта» и «GIF» в «Настройках»):
      владелец и администраторы правят то, что раньше было только в .env.
      Сервер — SettingsController / App\Support\Settings. Пароли и ключи
      сервер не отдаёт: поле пустое, рядом «задан», пустое — «не менять». -->
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { Save, Send, Upload, Trash2, Mail, Check, KeyRound } from "@lucide/vue";
+import { onMounted, reactive, ref, watch } from "vue";
+import { Save, Send, Mail, Check, KeyRound } from "@lucide/vue";
 import UiSelect from "../UiSelect.vue";
 import Checkbox from "../Checkbox.vue";
-import { api, upload, ApiError } from "../../lib/api";
-import { auth, setBrand } from "../../lib/session";
+import { api, ApiError } from "../../lib/api";
+import { auth } from "../../lib/session";
 import { toast } from "../../lib/toast";
 
-const props = defineProps<{ tab: "general" | "mail" | "gifs" }>();
+const props = defineProps<{ tab: "mail" | "gifs" }>();
 
 type Secret = { set: boolean; source: "portal" | "env" | null };
 interface Values {
-  "portal.name": string; "portal.logo": string | null; "portal.timezone": string;
-  "timeman.start": string; "timeman.hours": number; "timeman.late_after": number;
   "mail.enabled": boolean; "mail.host": string | null; "mail.port": number | null; "mail.encryption": "ssl" | "tls" | "none";
   "mail.username": string | null; "mail.password": Secret; "mail.from_address": string | null; "mail.from_name": string | null;
   "gifs.provider": string | null; "gifs.klipy_key": Secret; "gifs.giphy_key": Secret; "gifs.locale": string | null; "gifs.rating": string | null;
 }
-interface State { values: Values; brand: { name: string; logo: string | null }; timezones: string[] }
+interface State { values: Values }
 
 const state = ref<State | null>(null);
 const failed = ref("");
@@ -35,15 +33,12 @@ function fill(next: State) {
   state.value = next;
   const v = next.values;
   Object.assign(form, {
-    "portal.name": v["portal.name"] ?? "", "portal.timezone": v["portal.timezone"] ?? "Europe/Moscow",
-    "timeman.start": v["timeman.start"] ?? "09:00", "timeman.hours": String(v["timeman.hours"] ?? 8), "timeman.late_after": String(v["timeman.late_after"] ?? 0),
     "mail.enabled": !!v["mail.enabled"], "mail.host": v["mail.host"] === "127.0.0.1" ? "" : v["mail.host"] ?? "", "mail.port": v["mail.port"] ? String(v["mail.port"]) : "",
     "mail.encryption": v["mail.encryption"] ?? "ssl", "mail.username": v["mail.username"] ?? "",
     "mail.from_address": v["mail.from_address"] === "hello@example.com" ? "" : v["mail.from_address"] ?? "", "mail.from_name": v["mail.from_name"] ?? "",
     "gifs.provider": v["gifs.provider"] ?? "", "gifs.locale": v["gifs.locale"] ?? "ru", "gifs.rating": v["gifs.rating"] ?? "pg-13",
   });
   for (const key of Object.keys(secrets)) secrets[key] = "";
-  setBrand(next.brand);
 }
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.first : "Нет связи с сервером");
@@ -56,7 +51,7 @@ onMounted(async () => {
   }
 });
 
-/* «portal.name» → { portal: { name } }: так их ждёт проверка Laravel. */
+/* «mail.host» → { mail: { host } }: так их ждёт проверка Laravel. */
 function nest(flat: Record<string, unknown>) {
   const out: Record<string, Record<string, unknown>> = {};
   for (const [key, value] of Object.entries(flat)) {
@@ -67,11 +62,10 @@ function nest(flat: Record<string, unknown>) {
 }
 
 const KEYS = {
-  general: ["portal.name", "portal.timezone", "timeman.start", "timeman.hours", "timeman.late_after"],
   mail: ["mail.enabled", "mail.host", "mail.port", "mail.encryption", "mail.username", "mail.from_address", "mail.from_name"],
   gifs: ["gifs.provider", "gifs.locale", "gifs.rating"],
 } as const;
-const SECRETS = { general: [], mail: ["mail.password"], gifs: ["gifs.klipy_key", "gifs.giphy_key"] } as const;
+const SECRETS = { mail: ["mail.password"], gifs: ["gifs.klipy_key", "gifs.giphy_key"] } as const;
 
 async function save(clear: string[] = []) {
   const flat: Record<string, unknown> = {};
@@ -87,40 +81,6 @@ async function save(clear: string[] = []) {
     saving.value = false;
   }
 }
-
-/* ---------- Общие ---------- */
-
-const logoInput = ref<HTMLInputElement | null>(null);
-const logoBusy = ref(false);
-async function pickLogo(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0];
-  (event.target as HTMLInputElement).value = "";
-  if (!file) return;
-  const data = new FormData();
-  data.append("logo", file);
-  logoBusy.value = true;
-  try {
-    fill(await upload<State>("settings/logo", data));
-    toast("Логотип обновлён", "success");
-  } catch (error) {
-    toast(errorText(error), "danger");
-  } finally {
-    logoBusy.value = false;
-  }
-}
-async function dropLogo() {
-  logoBusy.value = true;
-  try {
-    fill(await api<State>("DELETE", "settings/logo"));
-    toast("Логотип убран: снова знак Korzilla", "success");
-  } catch (error) {
-    toast(errorText(error), "danger");
-  } finally {
-    logoBusy.value = false;
-  }
-}
-const logoUrl = computed(() => (state.value?.brand.logo ? `../index.php/api/${state.value.brand.logo}` : null));
-const zones = computed(() => (state.value?.timezones ?? []).map((zone) => ({ value: zone, label: zone.replace(/_/g, " ") })));
 
 /* ---------- Почта ---------- */
 
@@ -175,50 +135,6 @@ const secretNote = (secret: Secret | undefined) => (!secret?.set ? "не зад�
 <template>
   <p v-if="failed" class="sheet rounded-2xl px-4 py-10 text-center text-muted shadow-surface">{{ failed }}</p>
   <p v-else-if="!state" class="sheet rounded-2xl px-4 py-10 text-center text-muted shadow-surface">Загружаем…</p>
-
-  <!-- Общие -->
-  <form v-else-if="tab === 'general'" class="grid gap-3 lg:grid-cols-2" @submit.prevent="save()">
-    <section class="sheet flex flex-col gap-3 rounded-2xl p-4 shadow-surface md:p-5">
-      <h2 class="text-lg font-semibold">Портал</h2>
-      <label class="flex flex-col gap-1 text-sm">Название
-        <input v-model="form['portal.name']" class="input" maxlength="60" placeholder="Korzilla CRM" />
-        <span class="text-xs text-muted">В меню (если нет логотипа), на экране входа и в заголовке вкладки браузера.</span>
-      </label>
-      <div class="flex flex-col gap-2 text-sm">
-        Логотип
-        <div class="flex flex-wrap items-center gap-3">
-          <span class="flex h-14 min-w-28 items-center justify-center rounded-xl bg-[#1f2a3a] px-3 text-white">
-            <img v-if="logoUrl" :src="logoUrl" alt="Логотип" class="max-h-10 max-w-48 object-contain" />
-            <span v-else class="text-xs text-white/70">знак Korzilla</span>
-          </span>
-          <button type="button" class="button button--secondary button--sm" :disabled="logoBusy" @click="logoInput?.click()"><Upload class="size-4" />Загрузить</button>
-          <button v-if="logoUrl" type="button" class="button button--ghost button--sm text-danger" :disabled="logoBusy" @click="dropLogo"><Trash2 class="size-4" />Убрать</button>
-          <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="pickLogo" />
-        </div>
-        <span class="text-xs text-muted">PNG, JPEG или WebP до 2 МБ, лучше светлый на прозрачном фоне: меню лежит на тёмном стекле. Высота в меню — до 36 px.</span>
-      </div>
-      <label class="flex flex-col gap-1 text-sm">Часовой пояс компании
-        <UiSelect v-model="form['portal.timezone']" :options="zones" size="lg" search />
-        <span class="text-xs text-muted">В нём считаются рабочий день, опоздания и повторы событий календаря. Сотрудники видят время в поясе своего браузера.</span>
-      </label>
-    </section>
-    <section class="sheet flex flex-col gap-3 rounded-2xl p-4 shadow-surface md:p-5">
-      <h2 class="text-lg font-semibold">Рабочее время</h2>
-      <label class="flex flex-col gap-1 text-sm">Начало рабочего дня
-        <input v-model="form['timeman.start']" type="time" class="input w-36" required />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">Норма часов в день
-        <input v-model="form['timeman.hours']" type="number" min="1" max="24" step="0.5" class="input w-36" required />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">Опоздание — позже начала дня на, минут
-        <input v-model="form['timeman.late_after']" type="number" min="0" max="240" class="input w-36" required />
-        <span class="text-xs text-muted">0 — опозданием считается любая минута после начала.</span>
-      </label>
-      <div class="mt-auto flex justify-end pt-2">
-        <button type="submit" class="button button--primary" :disabled="saving"><Save class="size-4" />Сохранить</button>
-      </div>
-    </section>
-  </form>
 
   <!-- Почта -->
   <div v-else-if="tab === 'mail'" class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">

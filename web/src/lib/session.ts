@@ -2,18 +2,17 @@
    открыта отдельно) — демо от имени директора. */
 
 import { reactive } from "vue";
-import { session as fetchSession, portalBrand, apiUrl, type Me, type PortalBrand } from "./api";
+import { session as fetchSession, portalBrand, type Me, type PortalBrand } from "./api";
 import { WHO, ME_ID } from "./data";
 
 export const auth = reactive<{ ready: boolean; demo: boolean; me: Me | null }>({ ready: false, demo: false, me: null });
 
-/* Название и логотип портала: меню, вход, заголовок вкладки. logo — полный адрес. */
+/* Название портала: меню, вход, заголовок вкладки. */
 export const DEFAULT_NAME = "Korzilla CRM";
-export const brand = reactive<{ name: string; logo: string | null }>({ name: DEFAULT_NAME, logo: null });
+export const brand = reactive<{ name: string }>({ name: DEFAULT_NAME });
 export function setBrand(next: PortalBrand | null) {
   if (!next) return;
   brand.name = next.name || DEFAULT_NAME;
-  brand.logo = next.logo ? apiUrl(next.logo) : null;
 }
 
 const demoMe = (): Me => ({

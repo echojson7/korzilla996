@@ -80,8 +80,8 @@ export interface Me {
   owner?: boolean;
 }
 export type Level = "none" | "own" | "dept" | "all";
-/* Название и логотип портала (Настройки → Общие); logo — путь API или null. */
-export interface PortalBrand { name: string; logo: string | null }
+/* Название портала (PORTAL_NAME в .env сервера). */
+export interface PortalBrand { name: string }
 interface AuthState {
   admin: Me | null;
   portal?: PortalBrand;

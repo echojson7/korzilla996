@@ -308,8 +308,6 @@ export function startMessenger() {
   });
   /* Роль или права поменяли в настройках — перечитать свою учётку. */
   on("access", () => void refreshSession().catch(() => undefined));
-  /* Название или логотип портала поменяли в настройках. */
-  on("portal", () => void refreshSession().catch(() => undefined));
   startRealtime();
   Promise.all([loadPeople(), loadChats()]).then(prefetchTop).catch(() => undefined);
   /* С живыми событиями опрос — раз в 30 с на всякий случай, без них — раз

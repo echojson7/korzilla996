@@ -27,20 +27,13 @@ class Settings
     private const CACHE = 'portal:settings:v1';
 
     /**
-     * Ключ => [путь в config, тип, секрет?]. Типы: string, int, float, bool.
+     * Ключ => [путь в config, тип, секрет?]. Типы: string, int, bool.
      *
      * @return array<string, array{0: string, 1: string, 2?: bool}>
      */
     public static function fields(): array
     {
         return [
-            'portal.name' => ['portal.name', 'string'],
-            'portal.logo' => ['portal.logo', 'string'],
-            'portal.timezone' => ['portal.timezone', 'string'],
-            'timeman.start' => ['portal.timeman.start', 'string'],
-            'timeman.hours' => ['portal.timeman.hours', 'float'],
-            'timeman.late_after' => ['portal.timeman.late_after', 'int'],
-
             'mail.enabled' => ['portal.mail.enabled', 'bool'],
             'mail.host' => ['mail.mailers.smtp.host', 'string'],
             'mail.port' => ['mail.mailers.smtp.port', 'int'],
@@ -225,7 +218,6 @@ class Settings
     {
         return match ($type) {
             'int' => (int) $value,
-            'float' => (float) $value,
             'bool' => $value === '1',
             default => $value,
         };
