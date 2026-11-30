@@ -60,12 +60,19 @@ const narrow = computed(() => props.collapsed && !props.mobileOpen);
           @focus="item.load()"
           @click="emit('closeMobile')"
         >
-          <component :is="item.icon" class="size-[18px] shrink-0" />
+          <span class="relative flex shrink-0">
+            <component :is="item.icon" class="size-[18px] shrink-0" />
+            <span
+              v-if="narrow && count(item.id)"
+              class="absolute -top-2 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold tabular-nums shadow-sm"
+              :class="hot(item.id) ? 'bg-danger text-danger-foreground' : 'bg-white text-neutral-900'"
+            >{{ count(item.id) > 99 ? "99+" : count(item.id) }}</span>
+          </span>
           <span v-if="!narrow" class="min-w-0 flex-1 truncate">{{ item.title }}</span>
           <span
-            v-if="count(item.id)"
+            v-if="!narrow && count(item.id)"
             class="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums"
-            :class="[hot(item.id) ? 'bg-danger text-danger-foreground' : 'bg-white/25 text-white', narrow ? 'absolute top-0.5 right-0.5 h-4 min-w-4 px-1 text-[10px]' : '']"
+            :class="hot(item.id) ? 'bg-danger text-danger-foreground' : 'bg-white/25 text-white'"
           >{{ count(item.id) }}</span>
         </a>
       </div>
