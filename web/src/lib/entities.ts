@@ -1,5 +1,5 @@
 /* Чаты карточек («task:12», «deal:5»…): что это за карточка, значок и адрес. */
-import { Briefcase, FolderKanban, ListChecks, UserRound, Workflow } from "@lucide/vue";
+import { Briefcase, Building2, Contact, FolderKanban, ListChecks, Magnet, UserRound, Workflow } from "@lucide/vue";
 import type { Component } from "vue";
 import { href } from "./router";
 
@@ -13,6 +13,9 @@ export interface EntityKind {
 const KINDS: Record<string, EntityKind> = {
   task: { label: "Задача", open: "Открыть задачу", icon: ListChecks, url: (id) => href("/tasks", { open: id }) },
   deal: { label: "Сделка", open: "Открыть сделку", icon: Briefcase, url: (id) => href("/deals", { open: id }) },
+  lead: { label: "Лид", open: "Открыть лид", icon: Magnet, url: (id) => href("/leads", { open: id }) },
+  company: { label: "Компания", open: "Открыть компанию", icon: Building2, url: (id) => href("/clients", { open: `company:${id}` }) },
+  contact: { label: "Контакт", open: "Открыть контакт", icon: Contact, url: (id) => href("/clients", { open: `contact:${id}` }) },
   project: { label: "Проект", open: "Открыть проект", icon: FolderKanban, url: (id) => href("/tasks", { project: id }) },
   process: { label: "Бизнес-процесс", open: "Открыть процесс", icon: Workflow, url: (id) => href("/processes", { open: id }) },
   staff: { label: "Сотрудник", open: "Открыть профиль", icon: UserRound, url: (id) => href("/profile", { id }) },

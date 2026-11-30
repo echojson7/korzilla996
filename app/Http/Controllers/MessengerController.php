@@ -170,7 +170,7 @@ class MessengerController extends Controller
     {
         $me = $this->me($request);
         $data = $request->validate([
-            'entity' => ['required', 'string', 'regex:/^(task|deal|project|process|staff):[A-Za-z0-9_-]{1,40}$/'],
+            'entity' => ['required', 'string', 'regex:/^(task|deal|lead|company|contact|project|process|staff):[A-Za-z0-9_-]{1,40}$/'],
             'title' => ['required', 'string', 'max:120'],
         ]);
         $this->canSeeEntity($data['entity'], $me);
@@ -731,11 +731,27 @@ class MessengerController extends Controller
         $ok = match ($kind) {
             'task' => ($task = Task::query()->find((int) $id)) ? $me->can('view', $task) : abort(404),
             'deal' => ($deal = \App\Models\CrmDeal::query()->find((int) $id)) ? \App\Support\DealAccess::can($me, 'view', $deal) : abort(404),
+            'lead' => ($one = \App\Models\CrmLead::query()->find((int) $id)) ? self::seesCrm($me, $one) : abort(404),
+            'company' => ($one = \App\Models\CrmCompany::query()->find((int) $id)) ? self::seesCrm($me, $one) : abort(404),
+            'contact' => ($one = \App\Models\CrmContact::query()->find((int) $id)) ? self::seesCrm($me, $one) : abort(404),
             'process' => Access::allows($me, 'processes', 'view'),
             'staff' => Access::allows($me, 'staff', 'view'),
             default => true,
         };
         abort_unless($ok, 403, 'Нет доступа');
+    }
+
+    /** Лид, компания, контакт: как в их карточках — по ответственному и создателю. */
+    private static function seesCrm(User $me, \Illuminate\Database\Eloquent\Model $one): bool
+    {
+        $owners = array_values(array_filter([(int) $one->responsible_id, (int) $one->creator_id]));
+
+        return match (Access::level($me, 'crm', 'view')) {
+            'all' => true,
+            'dept' => (bool) array_intersect($owners, Access::colleagues($me)),
+            'own' => in_array($me->id, $owners, true),
+            default => false,
+        };
     }
 
     private function dropChat(Chat $chat): void

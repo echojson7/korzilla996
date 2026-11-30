@@ -133,7 +133,7 @@ const sub = computed(() => (pipeline.value ? plural(total.value, "лид", "ли
       </div>
     </div>
 
-    <SidePanel :open="!!openId" :chat="null" :title="opened?.title ?? 'Лид'" :sub="opened ? `Лид №${opened.id}${opened.name ? ` · ${opened.name}` : ''}` : ''" @close="setQuery({ open: null })">
+    <SidePanel :open="!!openId"  wide :chat="opened ? { entity: `lead:${opened.id}`, title: `Лид: ${opened.title}` } : null" :title="opened?.title ?? 'Лид'" :sub="opened ? `Лид №${opened.id}${opened.name ? ` · ${opened.name}` : ''}` : ''" @close="setQuery({ open: null })">
       <LeadCard v-if="openId" :key="openId" :lead-id="openId" :pipeline="pipeline" :fields="fields" @loaded="(one) => (opened = one)" @close="setQuery({ open: null })" />
     </SidePanel>
   </div>

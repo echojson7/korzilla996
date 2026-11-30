@@ -239,6 +239,32 @@ Artisan::command('bitrix:tasks {--no-checklists : без чек-листов}', 
     $this->info("Задачи: в Битриксе {$report['total']}, новых {$report['new']}, уже были {$report['kept']}. Участников {$report['members']}, со сделкой {$report['deals']}, подзадач {$report['parents']}, пунктов чек-листов {$report['checklists']}.");
 })->purpose('Перенести задачи из Битрикс24');
 
+/*
+ * Обсуждения из Битрикс24 в чаты карточек (см. App\Support\Bitrix\ImportDiscussions):
+ * комментарии и чаты задач, таймлайн и дела CRM (звонки без записи), открытые линии, файлы.
+ * Сначала bitrix:tasks и bitrix:crm. Можно прерывать и запускать снова — продолжит.
+ */
+Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, activities, openlines, flush, files (по умолчанию все по порядку)}', function () {
+    ini_set('memory_limit', '1024M');
+    Illuminate\Support\Facades\DB::disableQueryLog();
+    $parts = parse_url((string) config('services.bitrix24.webhook'));
+    $portal = ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '');
+    $steps = $this->option('only') ?: ['tasks', 'task-chats', 'timeline', 'activities', 'openlines', 'flush', 'files'];
+    $started = microtime(true);
+    $shown = 0.0;
+    $import = new App\Support\Bitrix\ImportDiscussions(App\Support\Bitrix\Client::fromConfig(), $portal, function ($label, $done, $total) use ($started, &$shown) {
+        if (microtime(true) - $shown < 20) {
+            return;
+        }
+        $shown = microtime(true);
+        $this->line(sprintf('[%s] %s: %d%s (%d мин)', date('H:i'), $label, $done, $total ? " из {$total}" : '', (microtime(true) - $started) / 60));
+    });
+    $report = $import->run($steps);
+    foreach ($report as $key => $value) {
+        $this->info("{$key}: {$value}");
+    }
+})->purpose('Перенести обсуждения задач и CRM из Битрикс24 в чаты карточек');
+
 /* Статусы и поля лидов из Битрикс24 по вебхуку (как crm:import-bitrix для сделок). */
 Artisan::command('bitrix:lead-settings', function () {
     $bitrix = App\Support\Bitrix\Client::fromConfig();

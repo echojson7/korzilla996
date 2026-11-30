@@ -129,7 +129,7 @@ const sub = computed(() => (loading.value && !rows.value.length ? "" : plural(to
       </div>
     </div>
 
-    <SidePanel :open="!!openId" :title="opened ? titleOf(opened) : openKind === 'contact' ? 'Контакт' : 'Компания'" @close="setQuery({ open: null })">
+    <SidePanel :open="!!openId" wide :chat="opened ? { entity: `${openKind}:${openId}`, title: `${openKind === 'contact' ? 'Контакт' : 'Компания'}: ${titleOf(opened)}` } : null" :title="opened ? titleOf(opened) : openKind === 'contact' ? 'Контакт' : 'Компания'" @close="setQuery({ open: null })">
       <ClientCard v-if="openId" :key="openParam" :kind="openKind" :id="openId" @loaded="(one) => (opened = one)" @close="setQuery({ open: null })" />
     </SidePanel>
   </div>

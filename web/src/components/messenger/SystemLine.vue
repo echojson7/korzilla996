@@ -37,6 +37,9 @@ const parts = computed<Part[] | null>(() => {
     case "renamed": return [...who, { text: " переименовывает чат в " }, { strong: `«${String(props.message.meta?.title ?? "")}»` }];
     case "pinned": return [...who, { text: " закрепляет сообщение" }];
     case "cover": return [...who, { text: body.includes("убирает") ? " убирает обложку чата" : " меняет обложку чата" }];
+    /* Дело из Битрикс24: звонок, встреча — «Имя — входящий звонок, +7…, 3 мин». */
+    case "activity": return actor.value ? [...who, { text: ` — ${body}` }] : [{ text: body.charAt(0).toUpperCase() + body.slice(1) }];
+    case "bitrix": return [{ text: body }];
     default: return null;
   }
 });

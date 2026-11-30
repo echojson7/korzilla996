@@ -788,7 +788,7 @@ export function folderOf(chat: ChatItem): string {
   if (chat.changelog) return "channel";
   const kind = (chat.entity ?? "").split(":")[0];
   if (kind === "task" || kind === "project") return "task";
-  if (kind === "deal") return "deal";
+  if (kind === "deal" || kind === "lead" || kind === "company" || kind === "contact") return "deal";
   if (kind === "process") return "process";
   return chat.type === "direct" ? "direct" : "group";
 }
