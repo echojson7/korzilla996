@@ -457,6 +457,7 @@ Artisan::command('bitrix:telephony', function () {
         $this->line($key.': '.$value);
     }
 })->purpose('Перенести линии и внутренние номера сотрудников из Битрикс24');
+
 /* Открытые линии (App\Support\Openlines): очередь — следующему оператору, автозакрытие. */
 Artisan::command('openlines:sweep', function () {
     $n = \App\Support\Openlines::sweep();
