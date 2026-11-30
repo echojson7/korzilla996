@@ -10,6 +10,7 @@ import HueChip from "../HueChip.vue";
 import ChatFace from "../messenger/ChatFace.vue";
 import CardBlock from "../tasks/CardBlock.vue";
 import EntityEvents from "../calendar/EntityEvents.vue";
+import EntityCalls from "../telephony/EntityCalls.vue";
 import FieldValue from "./FieldValue.vue";
 import ProductRows from "./ProductRows.vue";
 import InvoiceList from "./InvoiceList.vue";
@@ -163,6 +164,7 @@ const ago = (iso: string | null) => {
     <CardBlock v-if="lead.documents.length" :icon="FileText" title="Документы" :count="lead.documents.length">
       <DocumentList :rows="lead.documents" />
     </CardBlock>
+    <EntityCalls kind="lead" :id="lead.id" />
     <EntityEvents kind="lead" :id="lead.id" />
     <CardBlock v-if="lead.comments" :icon="Pencil" title="Комментарий">
       <p class="text-sm whitespace-pre-line">{{ lead.comments }}</p>

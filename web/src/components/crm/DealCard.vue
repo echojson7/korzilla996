@@ -15,6 +15,7 @@ import ChatFace from "../messenger/ChatFace.vue";
 import MarkdownField from "../editor/MarkdownField.vue";
 import CardBlock from "../tasks/CardBlock.vue";
 import EntityEvents from "../calendar/EntityEvents.vue";
+import EntityCalls from "../telephony/EntityCalls.vue";
 import UserPick from "../tasks/UserPick.vue";
 import FieldValue from "./FieldValue.vue";
 import ProductRows from "./ProductRows.vue";
@@ -380,6 +381,7 @@ function copyLink() {
     </CardBlock>
 
     <!-- События календаря -->
+    <EntityCalls kind="deal" :id="deal.id" />
     <EntityEvents kind="deal" :id="deal.id" />
 
     <!-- Задачи и история -->

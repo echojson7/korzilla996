@@ -13,6 +13,7 @@ import Segmented from "../components/Segmented.vue";
 import Modal from "../components/messenger/Modal.vue";
 import ChatFace from "../components/messenger/ChatFace.vue";
 import PortalSettings from "../components/settings/PortalSettings.vue";
+import TelephonySettings from "../components/settings/TelephonySettings.vue";
 import { api, ApiError, type Level } from "../lib/api";
 import { auth, refreshSession } from "../lib/session";
 import { isOwner } from "../lib/access";
@@ -49,7 +50,7 @@ const errorText = (error: unknown) => (error instanceof ApiError ? error.first :
 const meId = computed(() => auth.me?.id ?? 0);
 const owner = computed(() => isOwner());
 
-const TABS = ["staff", "roles", "mail", "gifs"] as const;
+const TABS = ["staff", "roles", "mail", "gifs", "telephony"] as const;
 type Tab = (typeof TABS)[number];
 const tab = computed<Tab>(() => {
   const want = route.value.query.get("tab") as Tab | null;
@@ -61,6 +62,7 @@ const tabs = computed(() => [
   { key: "roles", label: "Роли и права", count: state.value?.roles.length },
   { key: "mail", label: "Почта" },
   { key: "gifs", label: "GIF" },
+  { key: "telephony", label: "Телефония" },
 ]);
 
 /* ---------- Сотрудники ---------- */
@@ -285,6 +287,7 @@ const usersOf = (role: RoleItem) => plural(role.users, "сотрудник", "с
 
     <div class="min-h-0 flex-1 overflow-y-auto px-3 pb-4 md:px-5 photo-scroll">
       <PortalSettings v-if="portalTab" :tab="portalTab" />
+      <TelephonySettings v-else-if="tab === 'telephony'" />
       <p v-else-if="loading" class="on-photo py-16 text-center">Загрузка…</p>
       <p v-else-if="failed" class="on-photo py-16 text-center">{{ failed }}</p>
 

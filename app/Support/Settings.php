@@ -48,6 +48,10 @@ class Settings
             'gifs.giphy_key' => ['services.gifs.giphy_key', 'string', true],
             'gifs.locale' => ['services.gifs.locale', 'string'],
             'gifs.rating' => ['services.gifs.rating', 'string'],
+
+            'telephony.driver' => ['telephony.driver', 'string'],
+            'telephony.auto_lead' => ['telephony.auto_lead', 'bool'],
+            'telephony.missed_task' => ['telephony.missed_task', 'bool'],
         ];
     }
 

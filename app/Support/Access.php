@@ -49,6 +49,11 @@ class Access
                 'approve' => ['title' => 'Регистрировать договоры (юрист)', 'levels' => self::FLAG],
                 'templates' => ['title' => 'Настраивать шаблоны, нумераторы и свои компании', 'levels' => self::FLAG],
             ]],
+            'telephony' => ['title' => 'Телефония', 'actions' => [
+                'view' => ['title' => 'Видеть звонки и записи разговоров', 'levels' => self::SCOPE],
+                'call' => ['title' => 'Звонить из портала', 'levels' => self::FLAG],
+                'settings' => ['title' => 'Настраивать телефонию: линии, внутренние номера', 'levels' => self::FLAG],
+            ]],
             'staff' => ['title' => 'Сотрудники', 'actions' => [
                 'view' => ['title' => 'Видеть список сотрудников и профили', 'levels' => self::FLAG],
                 'edit' => ['title' => 'Менять чужие профили, должность и отдел', 'levels' => ['none', 'dept', 'all']],
@@ -95,6 +100,7 @@ class Access
             'tasks' => ['view' => 'own', 'create' => 'all', 'edit' => 'own', 'delete' => 'own'],
             'crm' => ['view' => 'all', 'create' => 'all', 'edit' => 'own', 'delete' => 'own', 'settings' => 'none', 'robots' => 'none'],
             'documents' => ['create' => 'all', 'register' => 'all', 'approve' => 'none', 'templates' => 'none'],
+            'telephony' => ['view' => 'own', 'call' => 'all', 'settings' => 'none'],
             'staff' => ['view' => 'all', 'edit' => 'none'],
             'messenger' => ['chats' => 'all', 'general' => 'all', 'moderate' => 'none'],
             'requests' => ['view' => 'own', 'create' => 'all', 'settings' => 'none'],

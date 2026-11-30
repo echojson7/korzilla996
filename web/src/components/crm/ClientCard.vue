@@ -9,12 +9,14 @@ import { Phone, Mail, Globe, MapPin, Copy, Cake, Building2, Users, Briefcase, Pe
 import ChatFace from "../messenger/ChatFace.vue";
 import CardBlock from "../tasks/CardBlock.vue";
 import EntityEvents from "../calendar/EntityEvents.vue";
+import EntityCalls from "../telephony/EntityCalls.vue";
 import Avatar from "./Avatar.vue";
 import ClientTile from "./ClientTile.vue";
 import Requisites from "./Requisites.vue";
 import DealMini, { type DealLine } from "./DealMini.vue";
 import type { CompanyBrief } from "./ClientBlock.vue";
 import { tel, mail, site, siteText, kindOf, copy } from "./links";
+import DialButton from "../telephony/DialButton.vue";
 import { api, ApiError } from "../../lib/api";
 import { person, nameOf } from "../../lib/tasks";
 import { compactMoney, plural } from "../../lib/format";
@@ -106,7 +108,7 @@ const openDeal = (id: number) => navigate("/deals", { open: id, view: "list" });
     <CardBlock :icon="ContactIcon" title="Связь" flush>
       <ul class="links">
         <li v-for="x in one.phones" :key="'p' + x.value">
-          <Phone class="size-4 shrink-0 text-muted" /><a :href="tel(x.value)" class="truncate tabular-nums hover:text-accent">{{ x.value }}</a><span class="kind">{{ kindOf(x) }}</span>
+          <Phone class="size-4 shrink-0 text-muted" /><a :href="tel(x.value)" class="truncate tabular-nums hover:text-accent">{{ x.value }}</a><DialButton :phone="x.value" /><span class="kind">{{ kindOf(x) }}</span>
           <button type="button" class="copy" aria-label="Скопировать" title="Скопировать" @click="copied(x.value)"><Copy class="size-3.5" /></button>
         </li>
         <li v-for="x in one.emails" :key="'e' + x.value">
@@ -156,6 +158,7 @@ const openDeal = (id: number) => navigate("/deals", { open: id, view: "list" });
       <button v-if="deals.length > 8" type="button" class="mt-2 text-sm text-accent" @click="dealsAll = !dealsAll">{{ dealsAll ? "Свернуть" : `Показать все (${deals.length})` }}</button>
     </CardBlock>
 
+    <EntityCalls :kind="kind" :id="one.id" />
     <EntityEvents :kind="kind" :id="one.id" />
 
     <CardBlock v-if="one.comments" :icon="Pencil" title="Комментарий">

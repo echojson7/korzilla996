@@ -8,6 +8,7 @@ import Palette from "./Palette.vue";
 import ChatRail from "./ChatRail.vue";
 import { totalUnread } from "../lib/messenger";
 import Toasts from "../components/Toasts.vue";
+import CallPopup from "../components/telephony/CallPopup.vue";
 import { route } from "../lib/router";
 import { views, pageOf, warmUp, PAGES, isAllowed } from "../pages";
 import NoAccess from "../components/NoAccess.vue";
@@ -62,5 +63,6 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
     <ChatRail />
     <Palette :open="searching" @close="searching = false" />
     <Toasts />
+    <CallPopup />
   </div>
 </template>

@@ -14,6 +14,13 @@ class CrmLead extends Model
     protected static function booted(): void
     {
         static::saving(fn (self $one) => $one->search = \App\Support\CrmSearch::of('crm_leads', $one->getAttributes()));
+        /* Номера для поиска звонящего (App\Support\Telephony\PhoneIndex). */
+        static::saved(function (self $one) {
+            if ($one->wasRecentlyCreated || $one->wasChanged('phones')) {
+                \App\Support\Telephony\PhoneIndex::sync('lead', $one->id, $one->getAttributes()['phones'] ?? null);
+            }
+        });
+        static::deleted(fn (self $one) => \App\Support\Telephony\PhoneIndex::forget('lead', $one->id));
     }
 
     protected function casts(): array

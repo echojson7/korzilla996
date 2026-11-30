@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         /* Выход на других устройствах при смене пароля и выключении учётки. */
         $middleware->web(append: [CheckSignIn::class]);
         /* Внешний вебхук триггера CRM приходит без сессии и токена формы. */
-        $middleware->preventRequestForgery(except: ['api/crm/hook/*']);
+        $middleware->preventRequestForgery(except: ['api/crm/hook/*', 'api/telephony/hook/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

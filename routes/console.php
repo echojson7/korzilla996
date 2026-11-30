@@ -439,3 +439,21 @@ Artisan::command('disk:purge', function () {
     $this->info('Стёрто из корзины: '.App\Support\Disk::purgeTrash());
 })->purpose('Почистить корзину Диска');
 Schedule::command('disk:purge')->dailyAt('04:10')->withoutOverlapping();
+
+/* Телефония: номера CRM для поиска звонящего (App\Support\Telephony\PhoneIndex).
+   Карточки сами обновляют свои номера; перенос из Битрикса пишет в базу
+   напрямую — его догоняет пересборка раз в сутки. */
+Artisan::command('telephony:phones', function () {
+    $this->info('Номеров в поиске: '.\App\Support\Telephony\PhoneIndex::rebuild());
+})->purpose('Пересобрать номера CRM для поиска звонящего');
+
+Schedule::command('telephony:phones')->dailyAt('04:40')->withoutOverlapping();
+
+/* Линии и внутренние номера из телефонии Битрикс24 (voximplant.line.get,
+   voximplant.sip.get, UF_PHONE_INNER сотрудников). Секреты SIP не переносим. */
+Artisan::command('bitrix:telephony', function () {
+    $report = \App\Support\Bitrix\ImportTelephony::run(\App\Support\Bitrix\Client::fromConfig());
+    foreach ($report as $key => $value) {
+        $this->line($key.': '.$value);
+    }
+})->purpose('Перенести линии и внутренние номера сотрудников из Битрикс24');

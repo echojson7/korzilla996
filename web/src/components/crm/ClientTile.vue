@@ -6,6 +6,7 @@
 import { computed, ref } from "vue";
 import { Phone, Mail, Globe, MapPin, Copy } from "@lucide/vue";
 import Avatar from "./Avatar.vue";
+import DialButton from "../telephony/DialButton.vue";
 import { tel, mail, site, siteText, kindOf, copy } from "./links";
 import { toast } from "../../lib/toast";
 import type { Contact } from "../../lib/crm";
@@ -48,7 +49,7 @@ const copied = (text: string) => copy(text, () => toast("Скопировано"
       </div>
       <ul v-if="phones.length || emails.length || webs.length || (all && address)" class="mt-1.5 flex flex-col gap-0.5 text-sm">
         <li v-for="one in phones" :key="'p' + one.value" class="line">
-          <Phone class="size-3.5 shrink-0 text-muted" /><a :href="tel(one.value)" class="truncate tabular-nums hover:text-accent">{{ one.value }}</a>
+          <Phone class="size-3.5 shrink-0 text-muted" /><a :href="tel(one.value)" class="truncate tabular-nums hover:text-accent">{{ one.value }}</a><DialButton :phone="one.value" />
           <span v-if="all && kindOf(one)" class="text-xs text-muted">{{ kindOf(one) }}</span>
           <button type="button" class="copy" aria-label="Скопировать" title="Скопировать" @click="copied(one.value)"><Copy class="size-3.5" /></button>
         </li>

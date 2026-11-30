@@ -22,6 +22,7 @@ use App\Http\Controllers\RealtimeController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RobotController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TelephonyController;
 use App\Http\Controllers\TimemanController;
 use App\Http\Middleware\BroadcastTaskChanges;
 use Illuminate\Http\Request;
@@ -223,6 +224,24 @@ Route::prefix('api')->group(function () {
 
     /* Внешний вебхук триггера: без входа, по ключу. */
     Route::match(['get', 'post'], 'crm/hook/{token}', [RobotController::class, 'hook'])->where('token', '[A-Za-z0-9]{20,64}')->middleware('throttle:120,1');
+
+    /* Телефония (App\Support\Telephony): вебхук АТС — без входа, по подписи драйвера. */
+    Route::post('telephony/hook/{driver}/{method?}', [TelephonyController::class, 'hook'])
+        ->where(['driver' => '[a-z0-9_]+', 'method' => '[a-z_]+'])->middleware('throttle:1200,1');
+    Route::prefix('telephony')->middleware('auth')->controller(TelephonyController::class)->group(function () {
+        Route::get('calls', 'index');
+        Route::get('calls/{call}', 'show')->whereNumber('call');
+        Route::patch('calls/{call}', 'update')->whereNumber('call');
+        Route::get('calls/{call}/record', 'record')->whereNumber('call');
+        Route::get('entity/{type}/{id}', 'entity')->where('type', 'lead|deal|contact|company')->whereNumber('id');
+        Route::get('lookup', 'lookup');
+        Route::post('dial', 'dial')->middleware('throttle:30,1');
+        Route::get('settings', 'settings');
+        Route::patch('settings', 'saveSettings');
+        Route::post('lines', 'storeLine');
+        Route::patch('lines/{line}', 'updateLine')->whereNumber('line');
+        Route::delete('lines/{line}', 'destroyLine')->whereNumber('line');
+    });
 
     /* Календарь: личные, компании и отделов, приглашения, события CRM (App\Support\Calendar). */
     Route::prefix('calendar')->middleware('auth')->controller(CalendarController::class)->group(function () {
