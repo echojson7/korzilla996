@@ -27,6 +27,7 @@ export interface DocRow {
   sentAt: string | null;
   sentTo: string | null;
   myCompany: string | null;
+  owner?: { type: string; id: number } | null;
   deal?: { id: number; title: string; company: string | null; companyId: number | null; amount: number; currency: string; responsibleId: number | null } | null;
   log?: { id: number; userId: number | null; action: string; text: string | null; at: string | null }[];
 }

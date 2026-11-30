@@ -149,7 +149,7 @@ class DocumentController extends Controller
         $client = $this->clientName($deal);
         $text = 'Зарегистрировать договор № '.($one->number ?: $one->id).($client ? ' с '.$client : '')."\n\n".($comment ? $comment."\n\n" : '')
             .'Сумма сделки: '.Values::money((float) $deal->amount).' руб.'."\n"
-            .'[Открыть реестр договоров]('.$this->url('/contracts?open='.$one->id).') · [Сделка «'.$deal->title.'»]('.$this->url('/deals?open='.$deal->id).')';
+            .'[Открыть реестр договоров]('.$this->url('/documents?status=review&open='.$one->id).') · [Сделка «'.$deal->title.'»]('.$this->url('/deals?open='.$deal->id).')';
         Notify::send(array_diff($this->lawyers(), [$me->id]), $me->id, $text);
         $this->changed($deal);
 
@@ -199,36 +199,66 @@ class DocumentController extends Controller
         return response()->json(['data' => $this->row(DB::table('crm_documents')->find($one->id), $me)]);
     }
 
-    /** Реестр «Договоры»: на регистрации, зарегистрированные, отклонённые. */
+    /**
+     * Раздел «Документы»: все документы (созданные из шаблонов и перенесённые
+     * из Битрикс24) с поиском и фильтрами; status — реестр регистрации
+     * договоров. Видно то, что видно по сделке (у счёта — по его сделке);
+     * документы без сделки — тем, кто видит всю CRM.
+     */
     public function contracts(Request $request): JsonResponse
     {
         $me = $this->me($request);
-        $status = (string) $request->input('status', 'review');
-        $query = DB::table('crm_documents as d')->join('crm_deals as deal', function ($join) {
-            $join->on('deal.id', '=', 'd.owner_id')->where('d.owner_type', '=', 'deal');
-        })->select('d.*');
-        $query->whereNotNull('d.status');
+        $query = DB::table('crm_documents as d')
+            ->leftJoin('crm_invoices as inv', fn ($join) => $join->on('inv.id', '=', 'd.owner_id')->where('d.owner_type', '=', 'invoice'))
+            ->leftJoin('crm_deals as deal', 'deal.id', '=', DB::raw("(CASE WHEN d.owner_type = 'deal' THEN d.owner_id WHEN d.owner_type = 'invoice' THEN inv.deal_id END)"))
+            ->select('d.*', 'deal.id as deal_ref');
+        $status = (string) $request->input('status', '');
         if (isset(self::STATUSES[$status])) {
             $query->where('d.status', $status);
+        } elseif ($status === 'any') {
+            $query->whereNotNull('d.status');
+        }
+        if ($kind = (string) $request->input('kind')) {
+            $query->where('d.kind', $kind);
+        }
+        if ($from = $request->input('from')) {
+            $query->where('d.created_at', '>=', Carbon::parse((string) $from)->startOfDay()->toDateTimeString());
+        }
+        if ($to = $request->input('to')) {
+            $query->where('d.created_at', '<=', Carbon::parse((string) $to)->endOfDay()->toDateTimeString());
+        }
+        if ($company = (int) $request->input('company')) {
+            $query->where(fn ($q) => $q->where('deal.company_id', $company)->orWhere('inv.company_id', $company));
+        }
+        if ($dealId = (int) $request->input('deal')) {
+            $query->where('deal.id', $dealId);
+        }
+        if ($request->boolean('mine')) {
+            $query->where(fn ($q) => $q->where('d.creator_id', $me->id)->orWhere('deal.responsible_id', $me->id));
         }
         $level = Access::allows($me, 'documents', 'approve') ? 'all' : Access::level($me, 'crm', 'view');
         if ($level !== 'all') {
             $ids = $level === 'dept' ? Access::colleagues($me) : [$me->id];
-            $query->where(fn ($q) => $q->whereIn('deal.responsible_id', $ids)->orWhereIn('deal.creator_id', $ids)->orWhereIn('d.registered_by', $ids));
+            $query->where(fn ($q) => $q->whereIn('deal.responsible_id', $ids)->orWhereIn('deal.creator_id', $ids)->orWhereIn('d.registered_by', $ids)->orWhereIn('d.creator_id', $ids));
         }
         $q = trim((string) $request->input('q'));
         if ($q !== '') {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], mb_strtolower($q)).'%';
-            $query->where(fn ($w) => $w->whereRaw('lower(d.title) like ?', [$like])->orWhereRaw('lower(d.number) like ?', [$like])->orWhereRaw('lower(deal.title) like ?', [$like])->orWhereRaw('lower(deal.company) like ?', [$like]));
+            $query->where(fn ($w) => $w->whereRaw('lower(d.title) like ?', [$like])->orWhereRaw('lower(d.number) like ?', [$like])->orWhereRaw('lower(d.template) like ?', [$like])
+                ->orWhereRaw('lower(deal.title) like ?', [$like])->orWhereRaw('lower(deal.company) like ?', [$like]));
         }
         $total = (clone $query)->count();
         $page = max(1, (int) $request->input('page', 1));
-        $rows = $query->orderByRaw("CASE d.status WHEN 'review' THEN 0 ELSE 1 END")->orderByDesc('d.registered_at')->orderByDesc('d.id')->forPage($page, 50)->get();
+        $query = isset(self::STATUSES[$status]) || $status === 'any'
+            ? $query->orderByRaw("CASE d.status WHEN 'review' THEN 0 ELSE 1 END")->orderByDesc('d.registered_at')->orderByDesc('d.id')
+            : $query->orderByDesc('d.created_at')->orderByDesc('d.id');
+        $rows = $query->forPage($page, 50)->get();
         $counts = DB::table('crm_documents')->whereNotNull('status')->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
 
         return response()->json(['data' => [
             'rows' => $rows->map(fn ($one) => $this->row($one, $me, true))->values(), 'total' => $total, 'per' => 50,
             'counts' => ['review' => (int) ($counts['review'] ?? 0), 'approved' => (int) ($counts['approved'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
+            'kinds' => Numerator::KINDS,
             'canApprove' => Access::allows($me, 'documents', 'approve'),
         ]]);
     }
@@ -290,8 +320,13 @@ class DocumentController extends Controller
     private function row(object $one, User $me, bool $withDeal = false): array
     {
         $row = self::rowOf($one, $me);
-        if ($withDeal && $one->owner_type === 'deal') {
-            $deal = DB::table('crm_deals')->where('id', $one->owner_id)->first(['id', 'title', 'company', 'company_id', 'amount', 'currency', 'responsible_id']);
+        $dealId = $one->deal_ref ?? ($one->owner_type === 'deal' ? $one->owner_id : null);
+        if ($withDeal && $one->owner_type === 'invoice' && ! $dealId) {
+            $dealId = DB::table('crm_invoices')->where('id', $one->owner_id)->value('deal_id');
+        }
+        $row['owner'] = $one->owner_type ? ['type' => $one->owner_type, 'id' => (int) $one->owner_id] : null;
+        if ($withDeal && $dealId) {
+            $deal = DB::table('crm_deals')->where('id', $dealId)->first(['id', 'title', 'company', 'company_id', 'amount', 'currency', 'responsible_id']);
             $row['deal'] = $deal ? ['id' => (int) $deal->id, 'title' => $deal->title, 'company' => $deal->company, 'companyId' => $deal->company_id ? (int) $deal->company_id : null,
                 'amount' => (float) $deal->amount, 'currency' => $deal->currency, 'responsibleId' => $deal->responsible_id ? (int) $deal->responsible_id : null] : null;
         }
@@ -335,7 +370,12 @@ class DocumentController extends Controller
     {
         $one = DB::table('crm_documents')->find($id);
         abort_unless($one, 404, 'Документа нет');
-        $deal = $one->owner_type === 'deal' ? CrmDeal::query()->find($one->owner_id) : null;
+        $dealId = match ($one->owner_type) {
+            'deal' => $one->owner_id,
+            'invoice' => DB::table('crm_invoices')->where('id', $one->owner_id)->value('deal_id'),
+            default => null,
+        };
+        $deal = $dealId ? CrmDeal::query()->find($dealId) : null;
         if ($deal) {
             abort_unless(DealAccess::can($me, 'view', $deal) || Access::allows($me, 'documents', 'approve'), 403, 'Нет доступа к сделке');
         } else {

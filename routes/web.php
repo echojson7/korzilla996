@@ -123,6 +123,7 @@ Route::prefix('api')->group(function () {
         Route::post('crm/documents/{document}/approve', [DocumentController::class, 'approve'])->whereNumber('document');
         Route::post('crm/documents/{document}/reject', [DocumentController::class, 'reject'])->whereNumber('document');
         Route::get('crm/contracts', [DocumentController::class, 'contracts']);
+        Route::get('crm/documents', [DocumentController::class, 'contracts']);
         Route::get('crm/requisites', [RequisiteController::class, 'index']);
         Route::post('crm/requisites', [RequisiteController::class, 'store']);
         Route::patch('crm/requisites/{requisite}', [RequisiteController::class, 'update'])->whereNumber('requisite');
