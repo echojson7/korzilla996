@@ -49,6 +49,8 @@ class ImportDiscussions
     public function run(array $steps): array
     {
         $this->state = $this->loadState();
+        /* Параллельно пишут другие переносы и портал: ждать блокировку до 2 минут, а не 5 с. */
+        DB::statement('PRAGMA busy_timeout = 120000');
         foreach ($steps as $step) {
             match ($step) {
                 'tasks' => $this->tasks(),
@@ -75,6 +77,11 @@ class ImportDiscussions
     private function tasks(): void
     {
         $tasks = $this->map('task');
+        if (! empty($this->state['task_list'])) {
+            $this->taskComments($tasks, $this->state['task_list']);
+
+            return;
+        }
         $withComments = [];
         $chats = [];
         $queued = 0;
@@ -102,13 +109,18 @@ class ImportDiscussions
                 }
             }
             if ($files) {
-                $queued += DB::table('bitrix_files')->insertOrIgnore($files);
+                $queued += $this->write(fn () => DB::table('bitrix_files')->insertOrIgnore($files));
             }
         }
         $this->state['task_chats'] = $chats;
+        $this->state['task_list'] = $withComments;
         $this->saveState();
         $this->report['task_files'] = $queued;
+        $this->taskComments($tasks, $withComments);
+    }
 
+    private function taskComments(array $tasks, array $withComments): void
+    {
         $done = 0;
         $from = (int) ($this->state['tasks_done'] ?? 0);
         $todo = array_values(array_filter($withComments, fn ($bid) => (int) $bid > $from));
@@ -442,11 +454,11 @@ class ImportDiscussions
                 }
             }
             if ($updates) {
-                DB::transaction(function () use ($updates) {
+                $this->write(fn () => DB::transaction(function () use ($updates) {
                     foreach ($updates as $id => $text) {
                         DB::table('bitrix_discussion_rows')->where('id', $id)->update(['body' => $text]);
                     }
-                });
+                }));
                 $filled += count($updates);
             }
             $last = (int) $rows->last()->id;
@@ -479,7 +491,7 @@ class ImportDiscussions
             $missing = array_values(array_diff($entities, array_keys($chats)));
             $titles = $this->titles($missing);
 
-            DB::transaction(function () use (&$chats, $missing, $titles, $rows, $before, &$chatsMade, &$messages, &$files) {
+            $this->write(fn () => DB::transaction(function () use ($chats, $missing, $titles, $rows, $before, &$chatsMade, &$messages, &$files) {
                 if ($missing) {
                     $now = now();
                     DB::table('chats')->insertOrIgnore(array_map(fn ($entity) => [
@@ -532,7 +544,7 @@ class ImportDiscussions
                     DB::table('chat_members')->where('chat_id', $chat)->where('last_read_id', '>=', $max)->update(['last_read_id' => $now]);
                 }
                 DB::table('bitrix_discussion_rows')->whereIn('id', $rows->pluck('id'))->delete();
-            });
+            }));
             $done += $rows->count();
             $this->tick('Раскладка по чатам', $done, $total);
         }
@@ -600,7 +612,7 @@ class ImportDiscussions
                 if (! $error) {
                     try {
                         $this->download($row, (string) $url, $name);
-                        DB::table('bitrix_files')->where('id', $row->id)->update(['done_at' => now(), 'name' => $name, 'size' => $size, 'updated_at' => now()]);
+                        $this->write(fn () => DB::table('bitrix_files')->where('id', $row->id)->update(['done_at' => now(), 'name' => $name, 'size' => $size, 'updated_at' => now()]));
                         $ok++;
 
                         continue;
@@ -608,7 +620,7 @@ class ImportDiscussions
                         $error = Str::limit($e->getMessage(), 250);
                     }
                 }
-                DB::table('bitrix_files')->where('id', $row->id)->update(['error' => $error, 'updated_at' => now()]);
+                $this->write(fn () => DB::table('bitrix_files')->where('id', $row->id)->update(['error' => $error, 'updated_at' => now()]));
                 $failed++;
             }
             $this->tick('Файлы', $ok + $failed, $total);
@@ -645,17 +657,17 @@ class ImportDiscussions
                 $path = 'messenger/'.$chat.'/'.Str::random(40).'.'.$ext;
                 Storage::disk('local')->put($path, $stream);
                 $dims = in_array($mime, MessageFile::IMAGES, true) ? @getimagesize($tmp) : false;
-                DB::table('message_files')->insert([
+                $this->write(fn () => DB::table('message_files')->insert([
                     'message_id' => $row->target_id, 'name' => $name, 'path' => $path, 'mime' => Str::limit($mime, 128, ''), 'size' => $bytes,
                     'width' => $dims ? $dims[0] : null, 'height' => $dims ? $dims[1] : null, 'created_at' => now(), 'updated_at' => now(),
-                ]);
+                ]));
             } else {
                 $path = 'tasks/'.$row->target_id.'/'.Str::random(40).'.'.$ext;
                 Storage::disk('local')->put($path, $stream);
-                DB::table('task_files')->insert([
+                $this->write(fn () => DB::table('task_files')->insert([
                     'task_id' => $row->target_id, 'name' => $name, 'path' => $path, 'mime' => Str::limit($mime, 128, ''), 'size' => $bytes,
                     'created_at' => now(), 'updated_at' => now(),
-                ]);
+                ]));
             }
             is_resource($stream) && fclose($stream);
         } finally {
@@ -762,10 +774,25 @@ class ImportDiscussions
         $rows = array_values(array_filter($rows, fn ($row) => ! isset($known[$row['external_id']])));
         $n = 0;
         foreach (array_chunk($rows, 200) as $chunk) {
-            $n += DB::transaction(fn () => DB::table('bitrix_discussion_rows')->insertOrIgnore($chunk));
+            $n += $this->write(fn () => DB::table('bitrix_discussion_rows')->insertOrIgnore($chunk));
         }
 
         return $n;
+    }
+
+    /** Запись с повтором: «database is locked», пока другой перенос держит базу. */
+    private function write(callable $fn): mixed
+    {
+        for ($try = 1; ; $try++) {
+            try {
+                return $fn();
+            } catch (\Illuminate\Database\QueryException $error) {
+                if ($try >= 20 || ! str_contains($error->getMessage(), 'locked') && ! str_contains($error->getMessage(), 'busy')) {
+                    throw $error;
+                }
+                sleep(min(30, 3 * $try));
+            }
+        }
     }
 
     private function users(): array
