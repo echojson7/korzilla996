@@ -2,6 +2,7 @@
      участники галочками). -->
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { UserRound, Users } from "@lucide/vue";
 import Modal from "./Modal.vue";
 import PeoplePicker from "./PeoplePicker.vue";
 import { startDirect, createGroup, type ChatItem, type ChatUser } from "../../lib/messenger";
@@ -12,6 +13,10 @@ import { can } from "../../lib/access";
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: []; created: [chat: ChatItem] }>();
 const mode = ref<"direct" | "group">("direct");
+const kinds = [
+  { key: "direct", label: "Личный", icon: UserRound },
+  { key: "group", label: "Групповой", icon: Users },
+] as const;
 const title = ref("");
 const picked = ref<number[]>([]);
 const busy = ref(false);
@@ -45,8 +50,17 @@ const group = () => {
 
 <template>
   <Modal :open="open" title="Новый чат" @close="emit('close')">
-    <div v-if="can('messenger', 'chats')" class="toggle-button-group toggle-button-group--horizontal mb-3 grid w-full grid-cols-2" role="radiogroup" aria-label="Вид чата">
-      <button v-for="one in ([['direct', 'Личный'], ['group', 'Групповой']] as const)" :key="one[0]" type="button" role="radio" class="toggle-button justify-center" :aria-checked="mode === one[0]" :data-selected="mode === one[0] ? 'true' : undefined" @click="mode = one[0]">{{ one[1] }}</button>
+    <!-- Сегментированный переключатель на вкладках HeroUI: белая «плашка»
+         под выбранным пунктом, остальные приглушены. -->
+    <div v-if="can('messenger', 'chats')" class="tabs mb-3" data-orientation="horizontal">
+      <div class="tabs__list-container">
+        <div class="tabs__list" role="tablist" aria-label="Вид чата" data-orientation="horizontal">
+          <button v-for="one in kinds" :key="one.key" type="button" role="tab" class="tabs__tab gap-2" :aria-selected="mode === one.key" :data-selected="mode === one.key ? 'true' : undefined" @click="mode = one.key">
+            <span v-if="mode === one.key" class="tabs__indicator" aria-hidden="true" />
+            <component :is="one.icon" class="size-4" aria-hidden="true" />{{ one.label }}
+          </button>
+        </div>
+      </div>
     </div>
     <PeoplePicker v-if="mode === 'direct'" single @pick="direct" />
     <template v-else>
