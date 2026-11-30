@@ -11,6 +11,7 @@ import CardBlock from "../tasks/CardBlock.vue";
 import EntityEvents from "../calendar/EntityEvents.vue";
 import Avatar from "./Avatar.vue";
 import ClientTile from "./ClientTile.vue";
+import Requisites from "./Requisites.vue";
 import DealMini, { type DealLine } from "./DealMini.vue";
 import type { CompanyBrief } from "./ClientBlock.vue";
 import { tel, mail, site, siteText, kindOf, copy } from "./links";
@@ -123,6 +124,9 @@ const openDeal = (id: number) => navigate("/deals", { open: id, view: "list" });
         <li v-if="!one.phones.length && !one.emails.length && !one.webs?.length && !one.address && !one.birthday" class="text-muted">Способов связи нет</li>
       </ul>
     </CardBlock>
+
+    <!-- Реквизиты -->
+    <Requisites :entity="kind" :id="id" />
 
     <!-- Компания контакта -->
     <CardBlock v-if="kind === 'contact' && one.companyInfo" :icon="Building2" title="Компания">

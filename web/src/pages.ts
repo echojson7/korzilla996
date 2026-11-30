@@ -3,7 +3,7 @@
    Новый раздел — строка здесь и файл в pages/. */
 
 import { defineAsyncComponent, type Component } from "vue";
-import { House, CalendarDays, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck } from "@lucide/vue";
+import { House, CalendarDays, FileSignature, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck } from "@lucide/vue";
 import { can, isManager } from "./lib/access";
 
 export interface PageDef {
@@ -30,6 +30,7 @@ export const PAGES: PageDef[] = [
   { id: "leads", path: "/leads", title: "Лиды", icon: Magnet, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Leads.vue")) },
   { id: "deals", path: "/deals", title: "Сделки", icon: Briefcase, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Deals.vue")) },
   { id: "clients", path: "/clients", title: "Компании и контакты", icon: Building2, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Clients.vue")) },
+  { id: "contracts", path: "/contracts", title: "Договоры", icon: FileSignature, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Contracts.vue")) },
   { id: "smart", path: "/smart", title: "Смарт-процессы", icon: Layers, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Smart.vue")) },
   { id: "tasks", path: "/tasks", title: "Задачи", icon: ListChecks, group: "Работа", allowed: () => can("tasks", "view"), load: once(() => import("./pages/Tasks.vue")) },
   { id: "calendar", path: "/calendar", title: "Календарь", icon: CalendarDays, group: "Работа", allowed: () => can("calendar", "view"), load: once(() => import("./pages/Calendar.vue")) },

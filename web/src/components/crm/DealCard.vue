@@ -20,6 +20,8 @@ import FieldValue from "./FieldValue.vue";
 import ProductRows from "./ProductRows.vue";
 import InvoiceList from "./InvoiceList.vue";
 import DocumentList from "./DocumentList.vue";
+import DocumentCreate from "./DocumentCreate.vue";
+import { can } from "../../lib/access";
 import SmartList from "./SmartList.vue";
 import StageBar from "./StageBar.vue";
 import ClientBlock from "./ClientBlock.vue";
@@ -66,6 +68,8 @@ const stop = onDealChange((ids) => deal.value && ids.includes(deal.value.id) && 
 onBeforeUnmount(stop);
 
 const canEdit = computed(() => !!deal.value?.can.edit);
+const canDocs = computed(() => can("documents", "create"));
+const creatingDoc = ref(false);
 const pipeline = computed(() => (deal.value ? pipelineById.value.get(deal.value.pipelineId) ?? null : null));
 const stage = computed(() => (deal.value ? stageById.value.get(deal.value.stageId) ?? null : null));
 
@@ -356,9 +360,14 @@ function copyLink() {
     </CardBlock>
 
     <!-- Документы -->
-    <CardBlock v-if="deal.documents?.length" :icon="FileText" title="Документы" :count="deal.documents.length">
-      <DocumentList :rows="deal.documents" />
+    <CardBlock v-if="deal.documents?.length || canDocs" :icon="FileText" title="Документы" :count="deal.documents?.length || null">
+      <template v-if="canDocs" #actions>
+        <button type="button" class="button button--ghost button--sm -mr-2" @click="creatingDoc = true"><Plus class="size-3.5" />Создать</button>
+      </template>
+      <DocumentList v-if="deal.documents?.length" :rows="deal.documents" actions @changed="load(deal.id)" />
+      <p v-else class="text-sm text-muted">Договор, счёт-оферту, акт или лист описи можно собрать из шаблона по данным сделки.</p>
     </CardBlock>
+    <DocumentCreate v-if="creatingDoc" :deal-id="deal.id" @close="creatingDoc = false" @created="creatingDoc = false; load(deal.id)" />
 
     <!-- Комментарий -->
     <CardBlock :icon="Pencil" title="Комментарий">
@@ -404,8 +413,9 @@ function copyLink() {
             <div class="min-w-0 flex-1">
               <p class="min-w-0">
                 <template v-if="one.field === 'robot'"><span class="font-medium">Робот «{{ one.old }}»</span>: {{ one.new }}</template>
+                <template v-else-if="one.field === 'document'"><span class="font-medium">Документ</span> {{ one.new }}</template>
                 <span v-else class="font-medium">{{ historyLabel(one.field) }}</span>
-                <template v-if="one.field !== 'created' && one.field !== 'robot'">: <span class="text-muted line-through decoration-1">{{ one.old || "пусто" }}</span> → {{ one.new || "пусто" }}</template>
+                <template v-if="one.field !== 'created' && one.field !== 'robot' && one.field !== 'document'">: <span class="text-muted line-through decoration-1">{{ one.old || "пусто" }}</span> → {{ one.new || "пусто" }}</template>
               </p>
               <p class="flex items-center gap-1 text-xs text-muted"><Clock class="size-3" />{{ at(one.at) }} · {{ nameOf(one.userId) }}</p>
             </div>

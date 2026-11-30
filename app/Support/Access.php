@@ -43,6 +43,12 @@ class Access
                 'settings' => ['title' => 'Настраивать воронки, стадии и поля', 'levels' => self::FLAG],
                 'robots' => ['title' => 'Настраивать роботов и триггеры', 'levels' => self::FLAG],
             ]],
+            'documents' => ['title' => 'Документы и договоры', 'actions' => [
+                'create' => ['title' => 'Создавать документы по сделкам и отправлять клиенту', 'levels' => self::FLAG],
+                'register' => ['title' => 'Отправлять договоры на регистрацию', 'levels' => self::FLAG],
+                'approve' => ['title' => 'Регистрировать договоры (юрист)', 'levels' => self::FLAG],
+                'templates' => ['title' => 'Настраивать шаблоны, нумераторы и свои компании', 'levels' => self::FLAG],
+            ]],
             'staff' => ['title' => 'Сотрудники', 'actions' => [
                 'view' => ['title' => 'Видеть список сотрудников и профили', 'levels' => self::FLAG],
                 'edit' => ['title' => 'Менять чужие профили, должность и отдел', 'levels' => ['none', 'dept', 'all']],
@@ -77,6 +83,7 @@ class Access
         return [
             'tasks' => ['view' => 'own', 'create' => 'all', 'edit' => 'own', 'delete' => 'own'],
             'crm' => ['view' => 'all', 'create' => 'all', 'edit' => 'own', 'delete' => 'own', 'settings' => 'none', 'robots' => 'none'],
+            'documents' => ['create' => 'all', 'register' => 'all', 'approve' => 'none', 'templates' => 'none'],
             'staff' => ['view' => 'all', 'edit' => 'none'],
             'messenger' => ['chats' => 'all', 'general' => 'all', 'moderate' => 'none'],
             'requests' => ['view' => 'own', 'create' => 'all', 'settings' => 'none'],

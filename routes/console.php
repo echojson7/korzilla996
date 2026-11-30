@@ -374,3 +374,19 @@ Artisan::command('bitrix:requests {--no-heads : не переносить рук
         App\Support\Realtime::changed('request', array_fill_keys(App\Support\Requests\Visibility::seeAll(), [0]));
     }
 })->purpose('Перенести старые заявки (отпуск, командировка, наличные, счета, исходящие) и руководителей отделов из Битрикс24');
+/* Реквизиты компаний и контактов из Битрикс24 со своими компаниями, адресами и банками (см. App\Support\Bitrix\ImportRequisites). После bitrix:crm. */
+Artisan::command('bitrix:requisites', function () {
+    ini_set('memory_limit', '512M');
+    Illuminate\Support\Facades\DB::disableQueryLog();
+    $started = microtime(true);
+    $report = (new App\Support\Bitrix\ImportRequisites(App\Support\Bitrix\Client::fromConfig(), function ($key, $done, $total) use ($started) {
+        $this->line(sprintf('%s: %d из %d (%d с)', $key, $done, $total, microtime(true) - $started));
+    }))->run();
+    $this->info("Реквизиты: {$report['requisites']} (без компании или контакта у нас {$report['skipped']}), адресов {$report['addresses']}, банковских {$report['banks']}, своих компаний {$report['mine']}, своих полей {$report['fields']}.");
+})->purpose('Перенести реквизиты компаний и контактов из Битрикс24');
+
+/* Шаблоны документов (DOCX) и нумераторы из Битрикс24 (см. App\Support\Bitrix\ImportDocTemplates). После bitrix:requisites и bitrix:documents. */
+Artisan::command('bitrix:doc-templates', function () {
+    $report = (new App\Support\Bitrix\ImportDocTemplates(App\Support\Bitrix\Client::fromConfig()))->run();
+    $this->info("Шаблоны: {$report['templates']} (файлов {$report['files']}), новых нумераторов {$report['numerators']}.");
+})->purpose('Перенести шаблоны документов и нумераторы из Битрикс24');
