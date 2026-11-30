@@ -37,6 +37,15 @@ class ImportDocuments
             31 => ['invoice', DB::table('crm_invoices')->whereNotNull('external_id')->pluck('id', 'external_id')->all(), 'n'],
         ];
         $disk = Storage::disk('local');
+        /* Документы, чьи владельцы переехали позже (новые счета и т. п.): привязать сейчас. */
+        $this->report['linked'] = 0;
+        foreach (DB::table('crm_documents')->whereNull('owner_id')->whereIn('bitrix_type', array_keys($owners))->get(['id', 'bitrix_type', 'bitrix_owner']) as $doc) {
+            [$kind, $map, $prefix] = $owners[(int) $doc->bitrix_type];
+            if ($id = $map[$prefix.$doc->bitrix_owner] ?? null) {
+                DB::table('crm_documents')->where('id', $doc->id)->update(['owner_type' => $kind, 'owner_id' => $id]);
+                $this->report['linked']++;
+            }
+        }
         $progress = $this->progress ? fn ($done, $total) => ($this->progress)('documents', $done, $total) : null;
         foreach ($this->bitrix->pages('crm.documentgenerator.document.list', ['order' => ['id' => 'asc']], $progress, 'documents') as $rows) {
             $known = DB::table('crm_documents')->whereIn('external_id', array_map(fn ($row) => (string) $row['id'], $rows))->pluck('id', 'external_id')->all();

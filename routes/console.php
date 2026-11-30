@@ -322,7 +322,7 @@ Artisan::command('bitrix:documents {--no-files : только записи, бе
     $report = (new App\Support\Bitrix\ImportDocuments(App\Support\Bitrix\Client::fromConfig(), ! $this->option('no-files'), function ($key, $done, $total) use ($started) {
         $this->line(sprintf('Документы: %d из %d (%d с)', $done, $total, microtime(true) - $started));
     }))->run();
-    $this->info(sprintf('Документы: новых %d, уже были %d, файлов %d (%.1f МБ), без файла %d.', $report['new'], $report['kept'], $report['files'], $report['bytes'] / 1048576, $report['no_file']));
+    $this->info(sprintf('Документы: новых %d, уже были %d, привязано к переехавшим владельцам %d, файлов %d (%.1f МБ), без файла %d.', $report['new'], $report['kept'], $report['linked'], $report['files'], $report['bytes'] / 1048576, $report['no_file']));
 })->purpose('Перенести документы из шаблонов Битрикс24 вместе с файлами');
 
 /* Смарт-процессы Битрикс24: типы, стадии, поля, элементы (см. App\Support\Bitrix\ImportSmart). После bitrix:crm и bitrix:documents. */
