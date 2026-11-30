@@ -85,16 +85,45 @@ class ImportCalendar
         }
         $done = 0;
         foreach ($owners as [$type, $owner]) {
-            $rows = $this->call('calendar.event.get', ['type' => $type, 'ownerId' => $owner, 'from' => $this->from, 'to' => $this->to]);
-            $this->report['rows'] += count($rows);
-            $this->owner($rows, $type === 'user' ? ($this->users[(int) $owner] ?? null) : null);
-            unset($rows);
+            $user = $type === 'user' ? ($this->users[(int) $owner] ?? null) : null;
+            try {
+                $this->ranges($type, $owner, $user, [[$this->from, $this->to]]);
+            } catch (Throwable $error) {
+                $this->report['errors'][] = "{$type} {$owner}: ".$error->getMessage();
+            }
             $done++;
             $this->report['users'] = $done - 1;
             $this->progress && ($this->progress)($done, count($owners));
         }
 
         return $this->report;
+    }
+
+    /**
+     * События владельца по периодам. Большой календарь Битрикс за все годы
+     * не отдаёт (INTERNAL_SERVER_ERROR) — делим период пополам, до года.
+     * Периоды — от ранних к поздним: серия повторов берёт начало из первого.
+     */
+    private function ranges(string $type, string|int $owner, ?int $user, array $ranges): void
+    {
+        foreach ($ranges as [$from, $to]) {
+            try {
+                $rows = (array) ($this->bitrix->call('calendar.event.get', ['type' => $type, 'ownerId' => $owner, 'from' => $from, 'to' => $to])['result'] ?? []);
+            } catch (Throwable $error) {
+                $a = CarbonImmutable::parse($from);
+                $b = CarbonImmutable::parse($to);
+                if ($a->diffInDays($b) < 300) {
+                    throw $error;
+                }
+                $mid = $a->addDays(intdiv((int) $a->diffInDays($b), 2));
+                $this->ranges($type, $owner, $user, [[$from, $mid->format('Y-m-d')], [$mid->addDay()->format('Y-m-d'), $to]]);
+
+                continue;
+            }
+            $this->report['rows'] += count($rows);
+            $this->owner($rows, $user);
+            unset($rows);
+        }
     }
 
     private function call(string $method, array $params): array
