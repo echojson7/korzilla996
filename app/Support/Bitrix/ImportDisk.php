@@ -40,7 +40,7 @@ class ImportDisk
      * @param  array<int, string>  $kinds  какие диски: user, common, group
      * @param  callable|null  $progress  fn(string $line)
      */
-    public function __construct(private Client $bitrix, private array $kinds = ['user', 'common', 'group'], private bool $calls = false, private array $download = [], private $progress = null) {}
+    public function __construct(private Client $bitrix, private array $kinds = ['user', 'common', 'group'], private bool $calls = false, private array $download = [], private $progress = null, private bool $uploaded = true) {}
 
     public function run(): array
     {
@@ -169,6 +169,9 @@ class ImportDisk
                 }
                 $id = (int) $row['ID'];
                 $isFolder = ($row['TYPE'] ?? '') === 'folder';
+                if ($isFolder && ($row['CODE'] ?? '') === 'FOR_UPLOADED_FILES' && ! $this->uploaded) {
+                    continue;
+                }
                 if ($isFolder && ($row['CODE'] ?? '') === 'VI_CALLS' && ! $this->calls) {
                     $this->report['skipped_calls']++;
 

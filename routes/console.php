@@ -419,13 +419,13 @@ Artisan::command('timeman:close', function () {
 Schedule::command('timeman:close')->dailyAt('03:00')->timezone(config('portal.timezone', 'Europe/Moscow'))->withoutOverlapping();
 
 /* Диск Битрикс24 → Диск портала (см. App\Support\Bitrix\ImportDisk). Содержимое — при первом открытии или --download. */
-Artisan::command('bitrix:disk {--only=* : user, common, group (по умолчанию все)} {--calls : и записи звонков (VI_CALLS)} {--download=* : сразу скачать содержимое дисков: user, common, group}', function () {
+Artisan::command('bitrix:disk {--only=* : user, common, group (по умолчанию все)} {--calls : и записи звонков (VI_CALLS)} {--no-uploaded : без папок «Загруженные файлы» (вложения чатов, задач, CRM)} {--download=* : сразу скачать содержимое дисков: user, common, group}', function () {
     ini_set('memory_limit', '1G');
     Illuminate\Support\Facades\DB::disableQueryLog();
     $started = microtime(true);
     $kinds = array_values(array_intersect($this->option('only') ?: ['user', 'common', 'group'], ['user', 'common', 'group']));
     $download = array_values(array_intersect((array) $this->option('download'), ['user', 'common', 'group']));
-    $report = (new App\Support\Bitrix\ImportDisk(App\Support\Bitrix\Client::fromConfig(), $kinds, (bool) $this->option('calls'), $download, fn ($line) => $this->line(sprintf('[%d с] %s', microtime(true) - $started, $line))))->run();
+    $report = (new App\Support\Bitrix\ImportDisk(App\Support\Bitrix\Client::fromConfig(), $kinds, (bool) $this->option('calls'), $download, fn ($line) => $this->line(sprintf('[%d с] %s', microtime(true) - $started, $line)), ! $this->option('no-uploaded')))->run();
     $this->info(sprintf(
         'Диск: дисков %d (пропущено %d), новых папок %d, файлов %d (%.1f ГБ), уже были %d, папок звонков пропущено %d. Скачано %d (%.2f ГБ), не хватило места %d.',
         $report['storages'], $report['skipped_storages'], $report['folders'], $report['files'], $report['bytes'] / 1e9, $report['kept'], $report['skipped_calls'],
