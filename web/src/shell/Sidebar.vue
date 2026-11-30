@@ -33,7 +33,7 @@ const narrow = computed(() => props.collapsed && !props.mobileOpen);
   </Transition>
   <nav
     class="glass on-photo fixed inset-y-0 left-0 z-40 flex flex-col transition-[width,transform] duration-200 lg:static lg:z-auto lg:translate-x-0"
-    :class="[narrow ? 'w-[56px] min-w-[56px] max-w-[56px]' : 'w-[200px] min-w-[200px] max-w-[200px]', mobileOpen ? 'translate-x-0' : '-translate-x-full']"
+    :class="[narrow ? 'w-[56px] min-w-[56px] max-w-[56px]' : 'w-[220px] min-w-[220px] max-w-[220px]', mobileOpen ? 'translate-x-0' : '-translate-x-full']"
     aria-label="Разделы портала"
   >
     <div class="relative flex h-14 shrink-0 items-center justify-center" :class="narrow ? 'px-0' : 'px-3.5'">
@@ -45,7 +45,7 @@ const narrow = computed(() => props.collapsed && !props.mobileOpen);
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2 photo-scroll">
-      <div v-for="group in groups" :key="group.name" class="mt-3 first:mt-1">
+      <div v-for="group in groups" :key="group.name" class="mt-3 first:mt-1 [&>a+a]:mt-[3px]">
         <p v-if="group.name && !narrow" class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-white/55 uppercase">{{ group.name }}</p>
         <div v-else-if="group.name" class="mx-auto mb-2 h-px w-8 bg-white/15" />
         <a
