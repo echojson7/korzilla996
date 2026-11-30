@@ -158,7 +158,9 @@ class ImportDisk
         $walk = [];
         /* При повторе после «база занята» — с того же места: карта папок и счётчики как до пачки. */
         [$folders, $report] = [$this->folders, $this->report];
-        $this->retry(fn () => DB::transaction(function () use ($rows, $known, &$walk, $folders, $report) {
+        /* Не стрелочная функция: она взяла бы $walk копией. */
+        $this->retry(function () use ($rows, $known, &$walk, $folders, $report) {
+            return DB::transaction(function () use ($rows, $known, &$walk, $folders, $report) {
             [$walk, $this->folders, $this->report] = [[], $folders, $report];
             foreach ($rows as [$parentB24, $row]) {
                 $parent = $this->folders[$parentB24] ?? null;
@@ -209,7 +211,8 @@ class ImportDisk
                 $this->report['files']++;
                 $this->report['bytes'] += $size;
             }
-        }));
+            });
+        });
 
         return $walk;
     }
