@@ -30,7 +30,7 @@ const open = (id: number | null) => setQuery({ chat: id }, { replace: false });
       <p class="mt-1 text-sm text-muted">Откройте портал на стенде и войдите под своей учёткой.</p>
     </div>
     <div v-else class="sheet flex min-h-0 flex-1 overflow-hidden rounded-2xl shadow-surface">
-      <aside class="flex w-full shrink-0 border-separator md:w-[412px] md:border-r" :class="selected ? 'hidden md:flex' : ''">
+      <aside class="flex w-full shrink-0 border-separator md:w-[492px] md:border-r" :class="selected ? 'hidden md:flex' : ''">
         <ChatFolders v-model="folder" />
         <ChatList class="min-w-0 flex-1" :selected="selected" @open="open" @create="creating = true" />
       </aside>
