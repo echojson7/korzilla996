@@ -19,6 +19,7 @@ use App\Http\Controllers\RealtimeController;
 use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RobotController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TimemanController;
 use App\Http\Middleware\BroadcastTaskChanges;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -205,6 +206,18 @@ Route::prefix('api')->group(function () {
         Route::post('requests/{item}/files', 'addFiles')->whereNumber('item');
         Route::get('request-files/{file}', 'getFile')->whereNumber('file');
         Route::delete('request-files/{file}', 'deleteFile')->whereNumber('file');
+    });
+
+    /* Учёт рабочего времени: кнопка в шапке, история, отчёт, правка руководителем (App\Support\Timeman). */
+    Route::prefix('timeman')->middleware('auth')->controller(TimemanController::class)->group(function () {
+        Route::get('status', 'status');
+        Route::post('start', 'start');
+        Route::post('pause', 'pause');
+        Route::post('resume', 'resume');
+        Route::post('stop', 'stop');
+        Route::get('days', 'days');
+        Route::post('days', 'save');
+        Route::get('report', 'report');
     });
 
     /* Задачи: только для вошедших. */

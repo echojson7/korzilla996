@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { Menu, Search, Bell, Palette, LogOut, Sun, Moon, Monitor, Check, UserRound, Settings, Plus, X } from "@lucide/vue";
 import Popover from "../components/Popover.vue";
 import Face from "../components/Face.vue";
+import WorkDay from "./WorkDay.vue";
 import { auth } from "../lib/session";
 import { logout } from "../lib/api";
 import { toast } from "../lib/toast";
@@ -88,6 +89,9 @@ async function signOut() {
     <div class="hidden flex-1 md:block" />
 
     <span class="hidden text-2xl font-light tabular-nums md:inline">{{ time(now) }}</span>
+
+    <!-- Рабочий день: начать, перерыв, закончить -->
+    <WorkDay />
 
     <!-- Вид: тема и фон -->
     <Popover width="w-[340px]">

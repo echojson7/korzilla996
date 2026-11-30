@@ -64,6 +64,11 @@ class Access
                 'edit' => ['title' => 'Менять и удалять события', 'levels' => self::SCOPE],
                 'manage' => ['title' => 'Вести календари компании и отделов', 'levels' => self::FLAG],
             ]],
+            'timeman' => ['title' => 'Рабочее время', 'actions' => [
+                'use' => ['title' => 'Отмечать начало и конец рабочего дня', 'levels' => self::FLAG],
+                'view' => ['title' => 'Видеть рабочие дни и отчёт', 'levels' => self::SCOPE],
+                'edit' => ['title' => 'Править рабочие дни сотрудников (руководитель)', 'levels' => ['none', 'dept', 'all']],
+            ]],
             'requests' => ['title' => 'Заявки', 'actions' => [
                 'view' => ['title' => 'Видеть заявки (участники маршрута видят свои всегда)', 'levels' => self::SCOPE],
                 'create' => ['title' => 'Подавать заявки', 'levels' => self::FLAG],
@@ -89,6 +94,7 @@ class Access
             'requests' => ['view' => 'own', 'create' => 'all', 'settings' => 'none'],
             'processes' => ['view' => 'all', 'start' => 'all', 'templates' => 'none'],
             'calendar' => ['view' => 'dept', 'create' => 'all', 'edit' => 'own', 'manage' => 'none'],
+            'timeman' => ['use' => 'all', 'view' => 'own', 'edit' => 'none'],
         ];
     }
 

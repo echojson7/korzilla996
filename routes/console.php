@@ -390,3 +390,30 @@ Artisan::command('bitrix:doc-templates', function () {
     $report = (new App\Support\Bitrix\ImportDocTemplates(App\Support\Bitrix\Client::fromConfig()))->run();
     $this->info("Шаблоны: {$report['templates']} (файлов {$report['files']}), новых нумераторов {$report['numerators']}.");
 })->purpose('Перенести шаблоны документов и нумераторы из Битрикс24');
+
+/* События календаря из Битрикс24: календари компании и личные, события с повторами, участники, привязки к CRM (см. App\Support\Bitrix\ImportCalendar). Сначала bitrix:users и bitrix:crm. */
+Artisan::command('bitrix:calendar {--from=2010-01-01 : с какой даты} {--to=2031-12-31 : по какую дату}', function () {
+    ini_set('memory_limit', '1024M');
+    Illuminate\Support\Facades\DB::disableQueryLog();
+    $started = microtime(true);
+    $report = (new App\Support\Bitrix\ImportCalendar(App\Support\Bitrix\Client::fromConfig(), (string) $this->option('from'), (string) $this->option('to'), function ($done, $total) use ($started) {
+        if ($done % 20 === 0 || $done === $total) {
+            $this->line(sprintf('Календари сотрудников: %d из %d (%d с)', $done, $total, microtime(true) - $started));
+        }
+    }))->run();
+    $this->info("Календарей новых: {$report['sections']} (уже были {$report['sections_kept']}). Строк из Битрикса: {$report['rows']}. Событий перенесено: {$report['events']}, из них с повтором {$report['recurring']}, с привязкой к CRM {$report['crm']}; участников {$report['attendees']}. Копии встреч и уже перенесённые: {$report['kept']}, без календаря в портале: {$report['skipped']}.");
+    foreach ($report['errors'] as $error) {
+        $this->warn($error);
+    }
+    App\Support\Calendar::broadcast([0]);
+})->purpose('Перенести календари и события из Битрикс24');
+
+/* Учёт рабочего времени: забытые открытыми дни прошлых дат — закрыть (App\Support\Timeman). */
+Artisan::command('timeman:close', function () {
+    $n = App\Support\Timeman::closeForgotten();
+    if ($n) {
+        $this->info('Закрыто забытых рабочих дней: '.$n);
+    }
+})->purpose('Закрыть рабочие дни, которые забыли закончить');
+
+Schedule::command('timeman:close')->dailyAt('03:00')->timezone(config('portal.timezone', 'Europe/Moscow'))->withoutOverlapping();
