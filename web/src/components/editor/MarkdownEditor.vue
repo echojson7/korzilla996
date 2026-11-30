@@ -4,9 +4,10 @@
      из буфера и перетаскиванием). Тяжёлый — грузится отдельным куском
      (см. MarkdownField.vue).
      modelValue — Markdown; update:modelValue — по ходу набора (с задержкой),
-     save — при уходе из поля, если текст поменялся. -->
+     save — при уходе из поля, если текст поменялся.
+     mentions — «@» и начало имени показывают список сотрудников (лента). -->
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useEditor, EditorContent } from "@tiptap/vue-3";
 import StarterKit from "@tiptap/starter-kit";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
@@ -20,10 +21,13 @@ import {
 import { upload, apiUrl } from "../../lib/api";
 import { auth } from "../../lib/session";
 import { toast } from "../../lib/toast";
+import { people } from "../../lib/messenger";
+import ChatFace from "../messenger/ChatFace.vue";
 
 /* fill — режим «на всю область»: панель видна всегда, поле растянуто,
    фокус сразу; Ctrl+Enter — submit, Esc — cancel. */
-const props = withDefaults(defineProps<{ modelValue?: string | null; editable?: boolean; placeholder?: string; minHeight?: string; fill?: boolean }>(), {
+const props = withDefaults(defineProps<{ modelValue?: string | null; editable?: boolean; placeholder?: string; minHeight?: string; fill?: boolean; mentions?: boolean; autofocus?: boolean; toolbar?: "auto" | "always" | "never" }>(), {
+  toolbar: "auto",
   editable: true,
   fill: false,
   placeholder: "Описание…",
@@ -32,6 +36,7 @@ const props = withDefaults(defineProps<{ modelValue?: string | null; editable?: 
 const emit = defineEmits<{ "update:modelValue": [string]; save: [string]; submit: []; cancel: [] }>();
 
 let last = props.modelValue ?? "";
+const innerWidth = window.innerWidth;
 let timer = 0;
 const focused = ref(false);
 const linking = ref(false);
@@ -57,20 +62,72 @@ const editor = useEditor({
     attributes: { class: "md md-editor outline-none" },
     handlePaste: (_view, event) => takeImages(event.clipboardData?.files),
     handleDrop: (_view, event) => takeImages((event as DragEvent).dataTransfer?.files),
+    handleKeyDown: (_view, event) => mentionKey(event),
   },
+  onSelectionUpdate: () => findMention(),
   onUpdate: () => {
+    findMention();
     clearTimeout(timer);
     timer = window.setTimeout(() => emit("update:modelValue", markdown()), 250);
   },
   onCreate: ({ editor: made }) => {
-    if (props.fill) made.commands.focus("end");
+    if (props.fill || props.autofocus) made.commands.focus("end");
   },
   onFocus: () => (focused.value = true),
   onBlur: () => {
     focused.value = false;
+    mention.value = null;
     commit();
   },
 });
+
+/* ---------- @упоминания ---------- */
+
+const mention = ref<{ from: number; to: number; query: string; x: number; y: number } | null>(null);
+const pickAt = ref(0);
+const candidates = computed(() => {
+  const query = mention.value?.query;
+  if (query == null) return [];
+  return [...people.values()]
+    .filter((one) => one.active && one.name.toLowerCase().split(/\s+/).some((word) => word.startsWith(query.split(" ")[0])) && one.name.toLowerCase().includes(query))
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+    .slice(0, 8);
+});
+function findMention() {
+  const made = editor.value;
+  if (!props.mentions || !made) return void (mention.value = null);
+  const { from, empty } = made.state.selection;
+  if (!empty) return void (mention.value = null);
+  const before = made.state.doc.textBetween(Math.max(0, from - 40), from, "\n", "\0");
+  const hit = /(^|\s)@([\p{L}\p{N}]*(?: [\p{L}\p{N}]*)?)$/u.exec(before);
+  if (!hit) return void (mention.value = null);
+  const at = made.view.coordsAtPos(from);
+  if (!mention.value || mention.value.query !== hit[2].toLowerCase()) pickAt.value = 0;
+  mention.value = { from: from - hit[2].length - 1, to: from, query: hit[2].toLowerCase(), x: at.left, y: at.bottom };
+}
+function pickMention(one: { name: string }) {
+  const at = mention.value;
+  if (!at || !editor.value) return;
+  editor.value.chain().focus().deleteRange({ from: at.from, to: at.to }).insertContent(`@${one.name} `).run();
+  mention.value = null;
+}
+function mentionKey(event: KeyboardEvent) {
+  if (!mention.value || !candidates.value.length || event.isComposing) return false;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const n = candidates.value.length;
+    pickAt.value = (pickAt.value + (event.key === "ArrowDown" ? 1 : n - 1)) % n;
+    return true;
+  }
+  if (event.key === "Enter" || event.key === "Tab") {
+    pickMention(candidates.value[pickAt.value] ?? candidates.value[0]);
+    return true;
+  }
+  if (event.key === "Escape") {
+    mention.value = null;
+    return true;
+  }
+  return false;
+}
 
 const markdown = () => (editor.value?.isEmpty ? "" : (editor.value?.getMarkdown() ?? "").trim());
 
@@ -178,7 +235,7 @@ const TOOLS: Tool[] = [
     @keydown.meta.enter.prevent="fill && (commit(), emit('submit'))"
     @keydown.esc="fill && !linking && emit('cancel')"
   >
-    <div v-if="editable && editor" class="md-toolbar z-10 flex shrink-0 flex-wrap items-center gap-0.5 px-2 py-1" :class="fill ? 'px-4 py-1.5' : focused || linking ? 'visible' : 'invisible h-0 overflow-hidden py-0'">
+    <div v-if="editable && editor && toolbar !== 'never'" class="md-toolbar z-10 flex shrink-0 flex-wrap items-center gap-0.5 px-2 py-1" :class="fill ? 'px-4 py-1.5' : toolbar === 'always' || focused || linking ? 'visible' : 'invisible h-0 overflow-hidden py-0'">
       <template v-for="tool in TOOLS" :key="tool.label">
         <span v-if="tool.gap" class="mx-1 h-4 w-px bg-separator" />
         <button
@@ -206,5 +263,27 @@ const TOOLS: Tool[] = [
       :style="{ minHeight: editable && !fill ? minHeight : undefined }"
       @click="editable && !focused && editor?.commands.focus('end')"
     />
+    <Teleport to="body">
+      <ul
+        v-if="mention && candidates.length"
+        class="popover-layer fixed z-[80] max-h-72 w-72 overflow-y-auto rounded-xl bg-overlay p-1 shadow-overlay thin-scroll"
+        :style="{ left: `${Math.min(mention.x, innerWidth - 300)}px`, top: `${mention.y + 6}px` }"
+        role="listbox"
+        aria-label="Упомянуть"
+      >
+        <li v-for="(one, i) in candidates" :key="one.id">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm"
+            :class="i === pickAt ? 'bg-default' : ''"
+            @mousedown.prevent="pickMention(one)"
+            @mouseenter="pickAt = i"
+          >
+            <ChatFace :user="one" size="xs" />
+            <span class="min-w-0 flex-1 truncate">{{ one.name }}</span>
+          </button>
+        </li>
+      </ul>
+    </Teleport>
   </div>
 </template>

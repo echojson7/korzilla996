@@ -522,6 +522,10 @@ body {
 .md hr { border: 0; border-top: 1px solid var(--separator); margin: 1em 0; }
 .md img { max-width: 100%; height: auto; border-radius: 0.6em; }
 .md img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.md li.md-check { list-style: none; margin-left: -1.2em; }
+.md li.md-check input { width: 1em; height: 1em; accent-color: var(--accent); vertical-align: -0.1em; }
+.md a.mention { color: var(--accent); text-decoration: none; font-weight: 500; }
+.md a.mention:hover { text-decoration: underline; }
 .md-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--muted);
@@ -691,3 +695,17 @@ body {
 .pin-swap-enter-from { opacity: 0; transform: translateY(6px); }
 .pin-swap-leave-to { opacity: 0; transform: translateY(-6px); }
 
+
+/* Строка меню во всплывающей панели (лента, группы). */
+.menu-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.875rem;
+  text-align: left;
+}
+.menu-row:hover { background: var(--default); }
+.menu-row > svg { flex-shrink: 0; }

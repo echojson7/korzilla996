@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, h } from "vue";
 
-const props = withDefaults(defineProps<{ modelValue?: string | null; editable?: boolean; placeholder?: string; minHeight?: string; fill?: boolean }>(), { editable: true, fill: false });
+const props = withDefaults(defineProps<{ modelValue?: string | null; editable?: boolean; placeholder?: string; minHeight?: string; fill?: boolean; mentions?: boolean; autofocus?: boolean; toolbar?: "auto" | "always" | "never" }>(), { editable: true, fill: false, mentions: false, autofocus: false, toolbar: "auto" });
 const emit = defineEmits<{ "update:modelValue": [string]; save: [string]; submit: []; cancel: [] }>();
 
 const Editor = defineAsyncComponent({
@@ -20,6 +20,9 @@ const Editor = defineAsyncComponent({
     :placeholder="placeholder"
     :min-height="minHeight"
     :fill="fill"
+    :mentions="mentions"
+    :autofocus="autofocus"
+    :toolbar="toolbar"
     @submit="emit('submit')"
     @cancel="emit('cancel')"
     @update:model-value="(value: string) => emit('update:modelValue', value)"

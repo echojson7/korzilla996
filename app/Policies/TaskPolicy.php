@@ -28,8 +28,8 @@ class TaskPolicy
     {
         return match (Access::level($me, 'tasks', 'view')) {
             'all' => true,
-            'dept' => (bool) array_intersect($task->participantIds(), Access::colleagues($me)),
-            'own' => in_array($me->id, $task->participantIds(), true),
+            'dept' => (bool) array_intersect($task->participantIds(), Access::colleagues($me)) || self::inGroup($me, $task),
+            'own' => in_array($me->id, $task->participantIds(), true) || self::inGroup($me, $task),
             default => false,
         };
     }
@@ -73,9 +73,11 @@ class TaskPolicy
             return $query->whereRaw('1 = 0');
         }
         $ids = $level === 'dept' ? Access::colleagues($me) : [$me->id];
+        $groups = \App\Support\Groups::myGroupIds($me);
 
         return $query->where(fn ($q) => $q->whereIn('creator_id', $ids)->orWhereIn('responsible_id', $ids)
-            ->orWhereIn('id', TaskMember::query()->select('task_id')->whereIn('user_id', $ids)));
+            ->orWhereIn('id', TaskMember::query()->select('task_id')->whereIn('user_id', $ids))
+            ->when($groups, fn ($w) => $w->orWhereIn('group_id', $groups)));
     }
 
     private function scoped(User $me, string $action, array $owners): bool
@@ -88,5 +90,11 @@ class TaskPolicy
             'own' => in_array($me->id, $owners, true),
             default => false,
         };
+    }
+
+    /** Участник группы видит задачи группы (как в Битрикс24). */
+    private static function inGroup(User $me, Task $task): bool
+    {
+        return $task->group_id && in_array((int) $task->group_id, \App\Support\Groups::myGroupIds($me), true);
     }
 }

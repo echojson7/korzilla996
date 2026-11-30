@@ -85,3 +85,12 @@
   сделок из Битрикса роботов не запускает (пишет в базу напрямую).
   Отложенные выполняет `crm:robots` из планировщика. Роботы из БП
   Битрикс24 — `bitrix:robots` (приходят выключенными).
+- Лента и группы — `App\Support\Feed` (кто видит запись: адресаты
+  feed_targets all/user/dept/group, фильтр всегда в запросе `Feed::visible`)
+  и `App\Support\Groups` (роли owner/moderator/member + request/invite;
+  у группы свой чат `chats.entity = workgroup:ID` и диск
+  `disk_storages.group_id` — состав чата и прав диска меняет только
+  `Groups::setMember`). Задачи группы — `tasks.group_id`, участники группы
+  видят её задачи (`TaskPolicy`). Перенос — `bitrix:groups`, затем
+  `bitrix:feed` (файлы ленты качаются при первом открытии).
+

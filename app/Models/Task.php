@@ -21,7 +21,7 @@ class Task extends Model
 
     protected $fillable = [
         'parent_id', 'title', 'description', 'status', 'priority', 'creator_id', 'responsible_id',
-        'deadline', 'start_at', 'needs_review', 'estimate', 'project', 'deal_id', 'sort', 'completed_at',
+        'deadline', 'start_at', 'needs_review', 'estimate', 'project', 'deal_id', 'sort', 'completed_at', 'group_id',
     ];
 
     /* Задача сделки завершена — триггеры «задача завершена» (App\Support\Robots). */

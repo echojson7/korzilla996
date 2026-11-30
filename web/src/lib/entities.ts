@@ -1,5 +1,5 @@
 /* Чаты карточек («task:12», «deal:5»…): что это за карточка, значок и адрес. */
-import { Briefcase, Building2, Contact, FolderKanban, ListChecks, Magnet, UserRound, Workflow } from "@lucide/vue";
+import { Briefcase, Building2, Contact, FolderKanban, ListChecks, Magnet, UserRound, Users, Workflow } from "@lucide/vue";
 import type { Component } from "vue";
 import { href } from "./router";
 
@@ -18,6 +18,7 @@ const KINDS: Record<string, EntityKind> = {
   contact: { label: "Контакт", open: "Открыть контакт", icon: Contact, url: (id) => href("/clients", { open: `contact:${id}` }) },
   project: { label: "Проект", open: "Открыть проект", icon: FolderKanban, url: (id) => href("/tasks", { project: id }) },
   process: { label: "Бизнес-процесс", open: "Открыть процесс", icon: Workflow, url: (id) => href("/processes", { open: id }) },
+  workgroup: { label: "Группа", open: "Открыть группу", icon: Users, url: (id) => href("/groups", { open: id }) },
   staff: { label: "Сотрудник", open: "Открыть профиль", icon: UserRound, url: (id) => href("/profile", { id }) },
 };
 

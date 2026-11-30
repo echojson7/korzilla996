@@ -225,6 +225,7 @@ class AccessController extends Controller
     private function changed(array $ids, bool $everyone = false): void
     {
         Cache::forget('realtime:admins');
+        Cache::forget('feed:watchers');
         Cache::forget('requests:see-all');
         $ids = array_values(array_unique(array_map('intval', $ids)));
         if (! $ids) {

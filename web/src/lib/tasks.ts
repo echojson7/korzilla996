@@ -42,6 +42,7 @@ export interface TaskBrief {
   needsReview: boolean;
   estimate: number | null;
   project: string | null;
+  groupId?: number | null;
   dealId: number | null;
   tags: string[];
   sort: number;
@@ -85,6 +86,7 @@ export interface TaskInput {
   needs_review?: boolean;
   estimate?: number | null;
   project?: string | null;
+  group_id?: number | null;
   deal_id?: number | null;
   parent_id?: number | null;
   accomplices?: number[];

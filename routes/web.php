@@ -15,7 +15,9 @@ use App\Http\Controllers\SmartController;
 use App\Http\Controllers\DealController;
 use App\Http\Controllers\DiskController;
 use App\Http\Controllers\DiskPublicController;
+use App\Http\Controllers\FeedController;
 use App\Http\Controllers\GifController;
+use App\Http\Controllers\GroupController;
 use App\Http\Controllers\MessengerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RealtimeController;
@@ -309,6 +311,43 @@ Route::prefix('api')->group(function () {
         Route::get('days', 'days');
         Route::post('days', 'save');
         Route::get('report', 'report');
+    });
+
+    /* Живая лента (App\Support\Feed). */
+    Route::prefix('feed')->middleware('auth')->controller(FeedController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::get('targets', 'targets');
+        Route::post('files', 'upload');
+        Route::get('files/{file}', 'file')->whereNumber('file');
+        Route::patch('comments/{comment}', 'updateComment')->whereNumber('comment');
+        Route::delete('comments/{comment}', 'deleteComment')->whereNumber('comment');
+        Route::post('comments/{comment}/react', 'reactComment')->whereNumber('comment');
+        Route::get('{post}', 'show')->whereNumber('post');
+        Route::patch('{post}', 'update')->whereNumber('post');
+        Route::delete('{post}', 'destroy')->whereNumber('post');
+        Route::post('{post}/read', 'read')->whereNumber('post');
+        Route::get('{post}/readers', 'readers')->whereNumber('post');
+        Route::post('{post}/vote', 'vote')->whereNumber('post');
+        Route::post('{post}/react', 'react')->whereNumber('post');
+        Route::get('{post}/comments', 'comments')->whereNumber('post');
+        Route::post('{post}/comments', 'addComment')->whereNumber('post');
+    });
+
+    /* Группы и проекты (App\Support\Groups). */
+    Route::prefix('groups')->middleware('auth')->controller(GroupController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::get('{group}', 'show')->whereNumber('group');
+        Route::patch('{group}', 'update')->whereNumber('group');
+        Route::delete('{group}', 'destroy')->whereNumber('group');
+        Route::get('{group}/avatar', 'avatar')->whereNumber('group');
+        Route::post('{group}/avatar', 'uploadAvatar')->whereNumber('group');
+        Route::post('{group}/join', 'join')->whereNumber('group');
+        Route::post('{group}/leave', 'leave')->whereNumber('group');
+        Route::post('{group}/members', 'invite')->whereNumber('group');
+        Route::patch('{group}/members/{user}', 'setRole')->whereNumber(['group', 'user']);
+        Route::delete('{group}/members/{user}', 'removeMember')->whereNumber(['group', 'user']);
     });
 
     /* Задачи: только для вошедших. */

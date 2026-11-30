@@ -1,22 +1,34 @@
-/* Лёгкий Markdown для постов Changelog: заголовки, списки, цитаты, код,
-   **жирный**, *курсив*, `код`, [ссылки](https://…) и разделитель ---.
+/* Лёгкий Markdown для постов Changelog и ленты: заголовки, списки (и
+   чек-листы), цитаты, код, **жирный**, *курсив*, ~~зачёркнутый~~, `код`,
+   [ссылки](https://…), картинки ![](…) и разделитель ---. Упоминания
+   @Имя (mentions) становятся ссылками на профиль.
    Сначала весь текст экранируется, потом размечается — сырой HTML из
    текста в страницу не попадает. Ссылки — только http(s). */
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+type Mention = { id: number; name: string };
+let mentionList: Mention[] = [];
+
 function inline(text: string): string {
   const codes: string[] = [];
   let out = escape(text).replace(/`([^`]+)`/g, (_, code) => `\u0000${codes.push(code) - 1}\u0000`);
   out = out
+    .replace(/!\[([^\]]*)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, '<img src="$2" alt="$1" loading="lazy" decoding="async">')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/~~(.+?)~~/g, "<s>$1</s>")
     .replace(/(^|[\s(])\*(?!\s)(.+?)\*(?=[\s).,:;!?]|$)/g, "$1<em>$2</em>")
     .replace(/(^|[\s(])_(?!\s)(.+?)_(?=[\s).,:;!?]|$)/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  for (const one of mentionList) {
+    const name = escape(one.name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`@${name}(?![\\p{L}\\p{N}])`, "giu"), (hit) => `<a class="mention" href="#/profile?id=${one.id}">${hit}</a>`);
+  }
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
 }
 
-export function markdown(source: string): string {
+export function markdown(source: string, mentions: Mention[] = []): string {
+  mentionList = mentions;
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   let list: "ul" | "ol" | null = null;
@@ -62,7 +74,9 @@ export function markdown(source: string): string {
         out.push(`<${kind}>`);
         list = kind;
       }
-      out.push(`<li>${inline((bullet ?? number)![1])}</li>`);
+      const item = (bullet ?? number)![1];
+      const check = /^\[( |x|X)\]\s+(.*)$/.exec(item);
+      out.push(check ? `<li class="md-check"><input type="checkbox" disabled${check[1] === " " ? "" : " checked"}> ${inline(check[2])}</li>` : `<li>${inline(item)}</li>`);
     } else if (line.startsWith(">")) {
       flush();
       close();

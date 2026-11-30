@@ -491,3 +491,20 @@ Artisan::command('bitrix:openlines {file? : выгрузка настроек, �
         $this->warn('Нет сотрудников с ID Битрикса: '.implode(', ', $report['missing']).' — перенесите сотрудников (bitrix:users) и повторите с --update');
     }
 })->purpose('Открытые линии из Битрикс24: настройки, очереди, вид виджета');
+/* Группы и проекты Битрикс24: состав, чат, диск, задачи групп (см. App\Support\Bitrix\ImportGroups). После bitrix:users, bitrix:tasks и bitrix:disk. */
+Artisan::command('bitrix:groups {--no-avatars : без аватаров}', function () {
+    ini_set('memory_limit', '512M');
+    Illuminate\Support\Facades\DB::disableQueryLog();
+    $started = microtime(true);
+    $r = (new App\Support\Bitrix\ImportGroups(App\Support\Bitrix\Client::fromConfig(), ! $this->option('no-avatars'), fn ($line) => $this->line(sprintf('[%d с] %s', microtime(true) - $started, $line))))->run();
+    $this->info("Группы: в Битриксе {$r['total']}, новых {$r['new']}, обновлено {$r['updated']}. Участников {$r['members']} (пропущено без учётки в портале: {$r['skipped_members']}), аватаров {$r['avatars']}. Диски: привязано {$r['disks_linked']}, новых {$r['disks_new']}. Задач привязано к группам: {$r['tasks']}.");
+})->purpose('Перенести группы и проекты из Битрикс24');
+
+/* Живая лента Битрикс24: записи, адресаты, комментарии, файлы — лениво (см. App\Support\Bitrix\ImportFeed). После bitrix:groups. */
+Artisan::command('bitrix:feed', function () {
+    ini_set('memory_limit', '512M');
+    Illuminate\Support\Facades\DB::disableQueryLog();
+    $started = microtime(true);
+    $r = (new App\Support\Bitrix\ImportFeed(App\Support\Bitrix\Client::fromConfig(), fn ($line) => $this->line(sprintf('[%d с] %s', microtime(true) - $started, $line))))->run();
+    $this->info("Лента: записей {$r['total']} (новых {$r['new']}, обновлено {$r['updated']}), из них благодарностей {$r['thanks']}, объявлений {$r['announcements']}, опросов {$r['polls']} (перенесены сообщениями: голоса через REST недоступны). Комментариев {$r['comments']} (новых {$r['comments_new']}), файлов {$r['files']} (скачаются при открытии), отметок «прочитано» {$r['reads']}. Авторов нет в портале: {$r['no_author']}.");
+})->purpose('Перенести живую ленту из Битрикс24');

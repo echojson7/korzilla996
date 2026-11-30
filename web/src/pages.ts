@@ -3,7 +3,7 @@
    Новый раздел — строка здесь и файл в pages/. */
 
 import { defineAsyncComponent, type Component } from "vue";
-import { House, HardDrive, CalendarDays, Clock3, FileSignature, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck, Phone, Headset } from "@lucide/vue";
+import { House, Newspaper, FolderKanban, HardDrive, CalendarDays, Clock3, FileSignature, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck, Phone, Headset } from "@lucide/vue";
 import { can, isManager } from "./lib/access";
 
 export interface PageDef {
@@ -26,6 +26,7 @@ const once = (load: () => Promise<{ default: Component }>) => {
 
 export const PAGES: PageDef[] = [
   { id: "overview", path: "/", title: "Обзор", icon: House, group: "", load: once(() => import("./pages/Overview.vue")) },
+  { id: "feed", path: "/feed", title: "Лента", icon: Newspaper, group: "", allowed: () => can("feed", "view"), load: once(() => import("./pages/Feed.vue")) },
   { id: "messenger", path: "/messenger", title: "Мессенджер", icon: MessagesSquare, group: "", load: once(() => import("./pages/Messenger.vue")) },
   { id: "openlines", path: "/openlines", title: "Открытые линии", icon: Headset, group: "CRM", allowed: () => can("openlines", "view"), load: once(() => import("./pages/Openlines.vue")) },
   { id: "leads", path: "/leads", title: "Лиды", icon: Magnet, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Leads.vue")) },
@@ -35,6 +36,7 @@ export const PAGES: PageDef[] = [
   { id: "documents", path: "/documents", title: "Документы", icon: FileSignature, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Documents.vue")) },
   { id: "smart", path: "/smart", title: "Смарт-процессы", icon: Layers, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Smart.vue")) },
   { id: "tasks", path: "/tasks", title: "Задачи", icon: ListChecks, group: "Работа", allowed: () => can("tasks", "view"), load: once(() => import("./pages/Tasks.vue")) },
+  { id: "groups", path: "/groups", title: "Группы", icon: FolderKanban, group: "Работа", allowed: () => can("groups", "view"), load: once(() => import("./pages/Groups.vue")) },
   { id: "calendar", path: "/calendar", title: "Календарь", icon: CalendarDays, group: "Работа", allowed: () => can("calendar", "view"), load: once(() => import("./pages/Calendar.vue")) },
   { id: "requests", path: "/requests", title: "Заявки", icon: ClipboardCheck, group: "Работа", allowed: () => can("requests", "view"), load: once(() => import("./pages/Requests.vue")) },
   { id: "disk", path: "/disk", title: "Диск", icon: HardDrive, group: "Работа", allowed: () => can("disk", "use", "all"), load: once(() => import("./pages/Disk.vue")) },

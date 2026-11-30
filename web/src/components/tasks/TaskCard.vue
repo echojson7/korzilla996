@@ -17,6 +17,8 @@ import HueChip from "../HueChip.vue";
 import ChatFace from "../messenger/ChatFace.vue";
 import MarkdownField from "../editor/MarkdownField.vue";
 import UserPick from "./UserPick.vue";
+import UiSelect from "../UiSelect.vue";
+import { feedTargets } from "../../lib/feed";
 import DeadlinePick from "./DeadlinePick.vue";
 import TaskActivity from "./TaskActivity.vue";
 import CardBlock from "./CardBlock.vue";
@@ -48,7 +50,7 @@ const denied = ref<Denied | null>(null);
 const draft = computed(() => props.taskId == null);
 const blank = (): TaskInput & { checklist: string[] } => ({
   title: "", description: "", status: "pending", priority: "normal", responsible_id: taskStore.me, deadline: null,
-  needs_review: false, estimate: null, project: null, deal_id: null, parent_id: null, accomplices: [], auditors: [], tags: [],
+  needs_review: false, estimate: null, project: null, group_id: null, deal_id: null, parent_id: null, accomplices: [], auditors: [], tags: [],
   checklist: [], ...props.preset,
 });
 const form = reactive(blank());
@@ -129,13 +131,13 @@ const v = computed(() => {
   if (t) return {
     title: t.title, description: t.description, status: t.status, priority: t.priority, creatorId: t.creatorId,
     responsibleId: t.responsibleId, accomplices: t.accomplices, auditors: t.auditors, deadline: t.deadline,
-    needsReview: t.needsReview, estimate: t.estimate, project: t.project, dealId: t.dealId, parentId: t.parentId, tags: t.tags,
+    needsReview: t.needsReview, estimate: t.estimate, project: t.project, groupId: t.groupId ?? null, dealId: t.dealId, parentId: t.parentId, tags: t.tags,
   };
   return {
     title: form.title ?? "", description: form.description ?? "", status: form.status ?? "pending", priority: form.priority ?? "normal",
     creatorId: taskStore.me, responsibleId: form.responsible_id ?? taskStore.me, accomplices: form.accomplices ?? [], auditors: form.auditors ?? [],
     deadline: form.deadline ?? null, needsReview: !!form.needs_review, estimate: form.estimate ?? null, project: form.project ?? null,
-    dealId: form.deal_id ?? null, parentId: form.parent_id ?? null, tags: form.tags ?? [],
+    groupId: form.group_id ?? null, dealId: form.deal_id ?? null, parentId: form.parent_id ?? null, tags: form.tags ?? [],
   };
 });
 const canEdit = computed(() => draft.value || !!task.value?.can.edit);
@@ -280,6 +282,12 @@ const parentList = computed(() => {
     .slice(0, 30);
 });
 const parentInfo = computed(() => task.value?.parent ?? (v.value.parentId ? taskStore.list.find((one) => one.id === v.value.parentId) ?? null : null));
+
+/* Группа задачи: мои группы (адресаты ленты — те же «мои группы»). */
+const myGroups = ref<{ id: number; name: string }[]>([]);
+feedTargets().then((t) => (myGroups.value = t.groups)).catch(() => undefined);
+const groupName = computed(() => myGroups.value.find((g) => g.id === v.value.groupId)?.name ?? (v.value.groupId ? `Группа №${v.value.groupId}` : null));
+const saveGroup = (id: number) => patch({ group_id: id || null });
 
 const projectText = ref("");
 watch(() => v.value.project, (next) => (projectText.value = next ?? ""), { immediate: true });
@@ -707,6 +715,19 @@ defineExpose({ create });
             <datalist id="task-projects"><option v-for="one in taskStore.projects" :key="one" :value="one" /></datalist>
           </template>
           <span v-else>{{ v.project || "—" }}</span>
+        </dd>
+
+        <dt>Группа</dt>
+        <dd>
+          <div class="flex min-w-0 items-center gap-1.5">
+            <UiSelect v-if="canEdit" :model-value="v.groupId ?? 0" size="sm" class="min-w-0 flex-1" aria-label="Группа задачи" @update:model-value="saveGroup">
+              <option :value="0">Без группы</option>
+              <option v-if="v.groupId && !myGroups.some((g) => g.id === v.groupId)" :value="v.groupId">{{ groupName }}</option>
+              <option v-for="g in myGroups" :key="g.id" :value="g.id">{{ g.name }}</option>
+            </UiSelect>
+            <span v-else>{{ groupName ?? "—" }}</span>
+            <a v-if="v.groupId" :href="href('/groups', { open: v.groupId })" class="link shrink-0 text-xs">Открыть</a>
+          </div>
         </dd>
 
         <dt>Сделка</dt>

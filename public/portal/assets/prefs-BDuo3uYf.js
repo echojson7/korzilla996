@@ -1,1 +1,0 @@
-import{K as e,R as t}from"./vue-CzvfgQkO.js";function n(n,r){let i=r;try{let e=localStorage.getItem(`k996.${n}`);e!=null&&(i=JSON.parse(e))}catch{}let a=e(i);return t(a,e=>{try{localStorage.setItem(`k996.${n}`,JSON.stringify(e))}catch{}},{deep:!0}),a}export{n as t};

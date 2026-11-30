@@ -1,0 +1,1 @@
+import{C as e,M as t,P as n,Z as r,_ as i}from"./vue-BhIAVWtT.js";var a=e({__name:`HueChip`,props:{hue:{}},setup(e){return(a,o)=>(t(),i(`span`,{class:`hue-soft inline-flex h-6 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap`,style:r({"--hue":e.hue})},[n(a.$slots,`default`)],4))}});export{a as t};

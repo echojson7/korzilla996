@@ -29,6 +29,18 @@ class Access
     public static function schema(): array
     {
         return [
+            'feed' => ['title' => 'Лента', 'actions' => [
+                'view' => ['title' => 'Видеть ленту (свои — адресованные мне, все — все записи)', 'levels' => ['none', 'own', 'all']],
+                'post' => ['title' => 'Писать в ленту', 'levels' => self::FLAG],
+                'announce' => ['title' => 'Публиковать объявления (важные сообщения)', 'levels' => self::FLAG],
+                'all' => ['title' => 'Писать всем сотрудникам', 'levels' => self::FLAG],
+                'moderate' => ['title' => 'Править и удалять чужие записи и комментарии', 'levels' => self::FLAG],
+            ]],
+            'groups' => ['title' => 'Группы и проекты', 'actions' => [
+                'view' => ['title' => 'Видеть группы (свои — открытые и где участник, все — и скрытые)', 'levels' => ['none', 'own', 'all']],
+                'create' => ['title' => 'Создавать группы и проекты', 'levels' => self::FLAG],
+                'manage' => ['title' => 'Управлять всеми группами', 'levels' => self::FLAG],
+            ]],
             'tasks' => ['title' => 'Задачи', 'actions' => [
                 'view' => ['title' => 'Видеть задачи', 'levels' => self::SCOPE],
                 'create' => ['title' => 'Ставить задачи', 'levels' => self::FLAG],
@@ -102,6 +114,8 @@ class Access
     public static function defaults(): array
     {
         return [
+            'feed' => ['view' => 'own', 'post' => 'all', 'announce' => 'all', 'all' => 'all', 'moderate' => 'none'],
+            'groups' => ['view' => 'own', 'create' => 'all', 'manage' => 'none'],
             'tasks' => ['view' => 'own', 'create' => 'all', 'edit' => 'own', 'delete' => 'own'],
             'crm' => ['view' => 'all', 'create' => 'all', 'edit' => 'own', 'delete' => 'own', 'settings' => 'none', 'robots' => 'none'],
             'documents' => ['create' => 'all', 'register' => 'all', 'approve' => 'none', 'templates' => 'none'],

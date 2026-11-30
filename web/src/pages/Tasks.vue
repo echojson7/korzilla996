@@ -148,11 +148,12 @@ const preset = computed<TaskInput>(() => {
   const out: TaskInput = {};
   if (q.get("deal")) out.deal_id = Number(q.get("deal"));
   if (q.get("parent")) out.parent_id = Number(q.get("parent"));
+  if (q.get("group")) out.group_id = Number(q.get("group"));
   return out;
 });
 const opened = computed(() => taskStore.list.find((one) => one.id === openedId.value) ?? null);
-const open = (one: TaskBrief | number) => setQuery({ open: typeof one === "number" ? one : one.id, deal: null, parent: null }, { replace: false });
-const close = () => setQuery({ open: null, deal: null, parent: null });
+const open = (one: TaskBrief | number) => setQuery({ open: typeof one === "number" ? one : one.id, deal: null, parent: null, group: null }, { replace: false });
+const close = () => setQuery({ open: null, deal: null, parent: null, group: null });
 const newTask = () => setQuery({ open: "new" }, { replace: false });
 
 const TABLE: Column<TaskBrief>[] = [
@@ -304,7 +305,7 @@ const due = (one: TaskBrief) => dueLook(one.status, one.deadline);
         :preset="preset"
         @close="close"
         @open="open"
-        @created="(id) => setQuery({ open: id, deal: null, parent: null })"
+        @created="(id) => setQuery({ open: id, deal: null, parent: null, group: null })"
       />
     </SidePanel>
   </div>

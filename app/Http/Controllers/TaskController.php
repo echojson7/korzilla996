@@ -61,6 +61,17 @@ class TaskController extends Controller
                 'tasks' => $query->whereIn('id', $ids)->get()->map(fn (Task $task) => $this->brief($task)),
             ]]);
         }
+        /* group=7 — задачи группы: её участникам все, остальным — по их правам. */
+        if ($request->filled('group')) {
+            $group = \App\Models\Workgroup::query()->findOrFail((int) $request->input('group'));
+            abort_unless(\App\Support\Groups::canSee($me, $group), 403, 'Нет доступа к группе');
+            $done = $request->boolean('done');
+            $tasks = $query->where('group_id', $group->id)
+                ->when(! $done, fn ($q) => $q->where(fn ($w) => $w->where('status', '!=', 'done')->orWhere('completed_at', '>=', now()->subDays(30))))
+                ->orderByRaw("case when status = 'done' then 1 else 0 end")->orderByDesc('id')->limit(1000)->get();
+
+            return response()->json(['data' => ['tasks' => $tasks->map(fn (Task $task) => $this->brief($task))]]);
+        }
         /* Завершённые давно (в том числе перенесённые из Битрикс24 — их десятки
            тысяч) в общий список не идут: только открытые и завершённые за 30 дней. */
         $query->where(fn ($q) => $q->where('status', '!=', 'done')->orWhere('completed_at', '>=', now()->subDays(30)));
@@ -603,6 +614,7 @@ class TaskController extends Controller
             'needs_review' => ['sometimes', 'boolean'],
             'estimate' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
             'project' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'group_id' => ['sometimes', 'nullable', 'integer', Rule::exists('workgroups', 'id')],
             'deal_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'parent_id' => ['sometimes', 'nullable', 'integer', Rule::exists('tasks', 'id')],
             'accomplices' => ['sometimes', 'array', 'max:100'],
@@ -626,6 +638,12 @@ class TaskController extends Controller
         }
         if (array_key_exists('project', $data)) {
             $data['project'] = trim((string) $data['project']) ?: null;
+        }
+        /* Задачу в группу ставят её участники (или ведущие всех групп). */
+        if (! empty($data['group_id'])) {
+            $group = \App\Models\Workgroup::query()->find($data['group_id']);
+            $me = $request->user();
+            abort_unless($group && $me && (\App\Support\Groups::isMember($me, $group) || \App\Support\Groups::canManage($me, $group)), 403, 'Ставить задачи в группу могут только её участники');
         }
 
         return $data;
@@ -715,6 +733,7 @@ class TaskController extends Controller
             'needsReview' => $task->needs_review,
             'estimate' => $task->estimate,
             'project' => $task->project,
+            'groupId' => $task->group_id,
             'dealId' => $task->deal_id,
             'tags' => $task->tags->pluck('name')->values(),
             'sort' => $task->sort,
