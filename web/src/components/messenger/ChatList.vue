@@ -61,8 +61,8 @@ void props;
       </button>
 
       <div v-if="!ready" class="flex flex-col gap-1" aria-label="Загружаем чаты">
-        <div v-for="i in 6" :key="i" class="flex h-[68px] items-center gap-3 rounded-2xl px-3">
-          <span class="size-12 shrink-0 animate-pulse rounded-full bg-default" />
+        <div v-for="i in 6" :key="i" class="flex h-[60px] items-center gap-3 rounded-2xl px-3">
+          <span class="size-10 shrink-0 animate-pulse rounded-full bg-default" />
           <span class="flex-1 space-y-2"><span class="block h-3.5 w-2/3 animate-pulse rounded-full bg-default" /><span class="block h-3 w-1/2 animate-pulse rounded-full bg-default" /></span>
         </div>
       </div>
@@ -71,18 +71,18 @@ void props;
         <button type="button" class="button button--secondary button--sm mt-3" @click="emit('create')">Начать переписку</button>
       </div>
 
-      <ul class="flex flex-col gap-1" role="list">
+      <ul class="flex flex-col gap-0.5" role="list">
         <li v-for="one in visible" :key="one.id">
           <button
             type="button"
-            class="group relative flex h-[68px] w-full items-center gap-3 rounded-2xl px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            class="group relative flex h-[60px] w-full items-center gap-3 rounded-2xl px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
             :class="selected === one.id ? 'chat-row--on' : 'hover:bg-default/70 active:bg-default'"
             :aria-current="selected === one.id ? 'true' : undefined"
             @pointerenter="prefetch(one.id)"
             @click="emit('open', one.id)"
             @contextmenu.prevent="menu = { chat: one, x: $event.clientX, y: $event.clientY }"
           >
-            <ChatFace :chat="one" size="lg" />
+            <ChatFace :chat="one" size="md" />
             <span class="min-w-0 flex-1">
               <span class="flex items-baseline gap-2">
                 <span class="flex min-w-0 flex-1 items-center gap-1 text-[15px] leading-5 font-semibold"><component :is="entityOf(one.entity)!.icon" v-if="entityOf(one.entity)" class="size-3.5 shrink-0 opacity-60" :aria-label="entityOf(one.entity)!.label" /><span class="truncate">{{ one.title }}</span><BellOff v-if="one.muted" class="size-3.5 shrink-0 text-muted" aria-label="Без звука" /></span>
@@ -94,7 +94,7 @@ void props;
                   {{ when(one.last?.at ?? one.at) }}
                 </span>
               </span>
-              <span class="mt-1 flex items-center gap-2">
+              <span class="mt-0.5 flex items-center gap-2">
                 <span class="min-w-0 flex-1 truncate text-sm leading-5" :class="typingIn(one.id).length ? 'text-accent' : 'text-muted'">
                   <span v-if="mine(one)" class="text-foreground/80">Вы: </span>{{ preview(one) }}
                 </span>
@@ -114,11 +114,11 @@ void props;
 
       <template v-if="strangers.length">
         <p class="px-3 pt-4 pb-1.5 text-xs font-medium tracking-wide text-muted uppercase">Сотрудники</p>
-        <ul class="flex flex-col gap-1" role="list">
+        <ul class="flex flex-col gap-0.5" role="list">
           <li v-for="one in strangers" :key="one.id">
-            <button type="button" class="flex h-[68px] w-full items-center gap-3 rounded-2xl px-3 text-left transition-colors hover:bg-default/70" @click="talk(one.id)">
-              <ChatFace :user="one" size="lg" />
-              <span class="min-w-0 flex-1"><span class="block truncate text-[15px] leading-5 font-semibold">{{ one.name }}</span><span class="mt-1 block truncate text-sm leading-5 text-muted">{{ one.position || "Написать сообщение" }}</span></span>
+            <button type="button" class="flex h-[60px] w-full items-center gap-3 rounded-2xl px-3 text-left transition-colors hover:bg-default/70" @click="talk(one.id)">
+              <ChatFace :user="one" size="md" />
+              <span class="min-w-0 flex-1"><span class="block truncate text-[15px] leading-5 font-semibold">{{ one.name }}</span><span class="mt-0.5 block truncate text-sm leading-5 text-muted">{{ one.position || "Написать сообщение" }}</span></span>
             </button>
           </li>
         </ul>
