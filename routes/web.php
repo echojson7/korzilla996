@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CrmClientController;
 use App\Http\Controllers\CrmController;
 use App\Http\Controllers\CrmDocumentController;
@@ -139,6 +140,21 @@ Route::prefix('api')->group(function () {
 
     /* Внешний вебхук триггера: без входа, по ключу. */
     Route::match(['get', 'post'], 'crm/hook/{token}', [RobotController::class, 'hook'])->where('token', '[A-Za-z0-9]{20,64}')->middleware('throttle:120,1');
+
+    /* Календарь: личные, компании и отделов, приглашения, события CRM (App\Support\Calendar). */
+    Route::prefix('calendar')->middleware('auth')->controller(CalendarController::class)->group(function () {
+        Route::get('sections', 'sections');
+        Route::post('sections', 'storeSection');
+        Route::patch('sections/{section}', 'updateSection')->whereNumber('section');
+        Route::delete('sections/{section}', 'destroySection')->whereNumber('section');
+        Route::get('feed', 'feed');
+        Route::get('events', 'index');
+        Route::post('events', 'store');
+        Route::get('events/{event}', 'show')->whereNumber('event');
+        Route::patch('events/{event}', 'update')->whereNumber('event');
+        Route::delete('events/{event}', 'destroy')->whereNumber('event');
+        Route::post('events/{event}/answer', 'answer')->whereNumber('event');
+    });
 
     /* Задачи: только для вошедших. */
     Route::middleware(['auth', BroadcastTaskChanges::class])->controller(TaskController::class)->group(function () {

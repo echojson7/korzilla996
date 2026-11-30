@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 import { Phone, Mail, Globe, MapPin, Copy, Cake, Building2, Users, Briefcase, Pencil, Contact as ContactIcon } from "@lucide/vue";
 import ChatFace from "../messenger/ChatFace.vue";
 import CardBlock from "../tasks/CardBlock.vue";
+import EntityEvents from "../calendar/EntityEvents.vue";
 import Avatar from "./Avatar.vue";
 import ClientTile from "./ClientTile.vue";
 import DealMini, { type DealLine } from "./DealMini.vue";
@@ -150,6 +151,8 @@ const openDeal = (id: number) => navigate("/deals", { open: id, view: "list" });
       <p v-else class="text-sm text-muted">{{ stats.all ? (dealTab === "open" ? "Сделок в работе нет." : "Завершённых сделок нет.") : "Сделок нет." }}</p>
       <button v-if="deals.length > 8" type="button" class="mt-2 text-sm text-accent" @click="dealsAll = !dealsAll">{{ dealsAll ? "Свернуть" : `Показать все (${deals.length})` }}</button>
     </CardBlock>
+
+    <EntityEvents :kind="kind" :id="one.id" />
 
     <CardBlock v-if="one.comments" :icon="Pencil" title="Комментарий">
       <p class="text-sm whitespace-pre-line">{{ one.comments }}</p>

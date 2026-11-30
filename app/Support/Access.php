@@ -52,6 +52,12 @@ class Access
                 'general' => ['title' => 'Писать в общий чат', 'levels' => self::FLAG],
                 'moderate' => ['title' => 'Удалять чужие сообщения, править и чистить чужие чаты', 'levels' => self::FLAG],
             ]],
+            'calendar' => ['title' => 'Календарь', 'actions' => [
+                'view' => ['title' => 'Видеть личные календари коллег', 'levels' => self::SCOPE],
+                'create' => ['title' => 'Создавать события и приглашать', 'levels' => self::FLAG],
+                'edit' => ['title' => 'Менять и удалять события', 'levels' => self::SCOPE],
+                'manage' => ['title' => 'Вести календари компании и отделов', 'levels' => self::FLAG],
+            ]],
             'processes' => ['title' => 'Бизнес-процессы', 'actions' => [
                 'view' => ['title' => 'Видеть бизнес-процессы', 'levels' => self::FLAG],
                 'start' => ['title' => 'Запускать бизнес-процессы', 'levels' => self::FLAG],
@@ -69,6 +75,7 @@ class Access
             'staff' => ['view' => 'all', 'edit' => 'none'],
             'messenger' => ['chats' => 'all', 'general' => 'all', 'moderate' => 'none'],
             'processes' => ['view' => 'all', 'start' => 'all', 'templates' => 'none'],
+            'calendar' => ['view' => 'dept', 'create' => 'all', 'edit' => 'own', 'manage' => 'none'],
         ];
     }
 

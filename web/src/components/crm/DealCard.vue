@@ -14,6 +14,7 @@ import NoAccess from "../NoAccess.vue";
 import ChatFace from "../messenger/ChatFace.vue";
 import MarkdownField from "../editor/MarkdownField.vue";
 import CardBlock from "../tasks/CardBlock.vue";
+import EntityEvents from "../calendar/EntityEvents.vue";
 import UserPick from "../tasks/UserPick.vue";
 import FieldValue from "./FieldValue.vue";
 import ProductRows from "./ProductRows.vue";
@@ -368,6 +369,9 @@ function copyLink() {
       <button v-else-if="canEdit" type="button" class="w-full rounded-xl border border-dashed border-separator px-3 py-3 text-left text-sm text-muted hover:border-accent hover:text-foreground" @click="editComment">Договорённости, ссылки, важные детали…</button>
       <p v-else class="text-sm text-muted">Комментария нет.</p>
     </CardBlock>
+
+    <!-- События календаря -->
+    <EntityEvents kind="deal" :id="deal.id" />
 
     <!-- Задачи и история -->
     <CardBlock :icon="ListChecks" :title="activity === 'tasks' ? 'Задачи' : 'История'" :count="activity === 'tasks' ? dealTasks.length || null : deal.history.length || null">
