@@ -3,7 +3,7 @@
    Новый раздел — строка здесь и файл в pages/. */
 
 import { defineAsyncComponent, type Component } from "vue";
-import { House, CalendarDays, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings } from "@lucide/vue";
+import { House, CalendarDays, Briefcase, Building2, Magnet, Layers, ListChecks, Users, Workflow, MessagesSquare, UserRound, Settings, ClipboardCheck } from "@lucide/vue";
 import { can, isManager } from "./lib/access";
 
 export interface PageDef {
@@ -33,6 +33,7 @@ export const PAGES: PageDef[] = [
   { id: "smart", path: "/smart", title: "Смарт-процессы", icon: Layers, group: "CRM", allowed: () => can("crm", "view"), load: once(() => import("./pages/Smart.vue")) },
   { id: "tasks", path: "/tasks", title: "Задачи", icon: ListChecks, group: "Работа", allowed: () => can("tasks", "view"), load: once(() => import("./pages/Tasks.vue")) },
   { id: "calendar", path: "/calendar", title: "Календарь", icon: CalendarDays, group: "Работа", allowed: () => can("calendar", "view"), load: once(() => import("./pages/Calendar.vue")) },
+  { id: "requests", path: "/requests", title: "Заявки", icon: ClipboardCheck, group: "Работа", allowed: () => can("requests", "view"), load: once(() => import("./pages/Requests.vue")) },
   { id: "staff", path: "/staff", title: "Сотрудники", icon: Users, group: "Компания", allowed: () => can("staff", "view"), load: once(() => import("./pages/Staff.vue")) },
   { id: "profile", path: "/profile", title: "Профиль", icon: UserRound, group: "Компания", hidden: true, load: once(() => import("./pages/Profile.vue")) },
   { id: "processes", path: "/processes", title: "Бизнес-процессы", icon: Workflow, group: "Компания", allowed: () => can("processes", "view"), load: once(() => import("./pages/Processes.vue")) },

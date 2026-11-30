@@ -13,6 +13,7 @@ use App\Http\Controllers\GifController;
 use App\Http\Controllers\MessengerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RealtimeController;
+use App\Http\Controllers\RequestController;
 use App\Http\Controllers\RobotController;
 use App\Http\Controllers\TaskController;
 use App\Http\Middleware\BroadcastTaskChanges;
@@ -154,6 +155,25 @@ Route::prefix('api')->group(function () {
         Route::patch('events/{event}', 'update')->whereNumber('event');
         Route::delete('events/{event}', 'destroy')->whereNumber('event');
         Route::post('events/{event}/answer', 'answer')->whereNumber('event');
+    });
+
+    /* Заявки: отпуск, командировка, наличные, счёт, исходящие документы. */
+    Route::middleware('auth')->controller(RequestController::class)->group(function () {
+        Route::get('requests/types', 'types');
+        Route::patch('requests/types/{type}', 'updateType')->whereNumber('type');
+        Route::get('requests/counter', 'counter');
+        Route::get('requests', 'index');
+        Route::post('requests', 'store');
+        Route::get('requests/{item}', 'show')->whereNumber('item');
+        Route::patch('requests/{item}', 'update')->whereNumber('item');
+        Route::delete('requests/{item}', 'destroy')->whereNumber('item');
+        Route::post('requests/{item}/submit', 'submit')->whereNumber('item');
+        Route::post('requests/{item}/decide', 'decide')->whereNumber('item');
+        Route::post('requests/{item}/withdraw', 'withdraw')->whereNumber('item');
+        Route::post('requests/{item}/comments', 'comment')->whereNumber('item');
+        Route::post('requests/{item}/files', 'addFiles')->whereNumber('item');
+        Route::get('request-files/{file}', 'getFile')->whereNumber('file');
+        Route::delete('request-files/{file}', 'deleteFile')->whereNumber('file');
     });
 
     /* Задачи: только для вошедших. */

@@ -58,6 +58,11 @@ class Access
                 'edit' => ['title' => 'Менять и удалять события', 'levels' => self::SCOPE],
                 'manage' => ['title' => 'Вести календари компании и отделов', 'levels' => self::FLAG],
             ]],
+            'requests' => ['title' => 'Заявки', 'actions' => [
+                'view' => ['title' => 'Видеть заявки (участники маршрута видят свои всегда)', 'levels' => self::SCOPE],
+                'create' => ['title' => 'Подавать заявки', 'levels' => self::FLAG],
+                'settings' => ['title' => 'Настраивать типы заявок и согласующих', 'levels' => self::FLAG],
+            ]],
             'processes' => ['title' => 'Бизнес-процессы', 'actions' => [
                 'view' => ['title' => 'Видеть бизнес-процессы', 'levels' => self::FLAG],
                 'start' => ['title' => 'Запускать бизнес-процессы', 'levels' => self::FLAG],
@@ -74,6 +79,7 @@ class Access
             'crm' => ['view' => 'all', 'create' => 'all', 'edit' => 'own', 'delete' => 'own', 'settings' => 'none', 'robots' => 'none'],
             'staff' => ['view' => 'all', 'edit' => 'none'],
             'messenger' => ['chats' => 'all', 'general' => 'all', 'moderate' => 'none'],
+            'requests' => ['view' => 'own', 'create' => 'all', 'settings' => 'none'],
             'processes' => ['view' => 'all', 'start' => 'all', 'templates' => 'none'],
             'calendar' => ['view' => 'dept', 'create' => 'all', 'edit' => 'own', 'manage' => 'none'],
         ];

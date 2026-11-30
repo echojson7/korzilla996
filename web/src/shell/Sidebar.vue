@@ -6,7 +6,7 @@ import { computed } from "vue";
 import { ChevronsLeft, ChevronsRight, X } from "@lucide/vue";
 import { PAGES, isAllowed } from "../pages";
 import { route, href } from "../lib/router";
-import { myOpenTasks, myOverdue, newDeals } from "../lib/counters";
+import { myOpenTasks, myOverdue, newDeals, requestsWaiting } from "../lib/counters";
 import { totalUnread } from "../lib/messenger";
 import Brand from "../components/Brand.vue";
 
@@ -22,7 +22,7 @@ const groups = computed(() => {
   }
   return out;
 });
-const count = (id: string) => (id === "messenger" ? totalUnread.value : id === "tasks" ? myOpenTasks.value.length : id === "deals" ? newDeals.value : 0);
+const count = (id: string) => (id === "messenger" ? totalUnread.value : id === "tasks" ? myOpenTasks.value.length : id === "deals" ? newDeals.value : id === "requests" ? requestsWaiting.value : 0);
 const hot = (id: string) => (id === "tasks" && myOverdue.value > 0) || id === "messenger";
 const narrow = computed(() => props.collapsed && !props.mobileOpen);
 </script>

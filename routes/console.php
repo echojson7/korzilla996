@@ -362,3 +362,15 @@ Artisan::command('bitrix:smart', function () {
     }))->run();
     $this->info("Смарт-процессы: типов +{$report['types']}, стадий +{$report['stages']}, полей +{$report['fields']}, элементов {$report['items']} (уже были {$report['kept']}), документов привязано {$report['documents']}.");
 })->purpose('Перенести смарт-процессы из Битрикс24');
+
+/* Старые заявки из Битрикс24 (списки bitrix_processes) и руководители отделов (см. App\Support\Bitrix\ImportRequests). Сначала bitrix:users. */
+Artisan::command('bitrix:requests {--no-heads : не переносить руководителей отделов} {--dry : только посчитать, ничего не записывать}', function () {
+    $report = (new App\Support\Bitrix\ImportRequests(App\Support\Bitrix\Client::fromConfig(), ! $this->option('no-heads'), (bool) $this->option('dry')))->run();
+    foreach ($report['types'] as $one) {
+        $this->line("{$one['title']}: в Битриксе {$one['total']}, новых {$one['new']}.");
+    }
+    $this->info(($this->option('dry') ? 'Пробно. ' : '')."Заявок в Битриксе: {$report['total']}, перенесено новых: {$report['new']}, уже были: {$report['kept']}, без автора в портале: {$report['no_author']}, файлов-ссылок: {$report['files']}. Руководителей отделов: {$report['heads']}.");
+    if (! $this->option('dry') && $report['new']) {
+        App\Support\Realtime::changed('request', array_fill_keys(App\Support\Requests\Visibility::seeAll(), [0]));
+    }
+})->purpose('Перенести старые заявки (отпуск, командировка, наличные, счета, исходящие) и руководителей отделов из Битрикс24');
