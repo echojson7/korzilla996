@@ -87,7 +87,9 @@ class ImportDiscussions
                 if (! $local) {
                     continue;
                 }
-                if ((int) $this->get($row, 'commentsCount') > 0) {
+                /* Нет COMMENTS_COUNT в ответе — проверяем все задачи. */
+                $count = $this->get($row, 'commentsCount');
+                if ($count === null || (int) $count > 0) {
                     $withComments[] = $bid;
                 }
                 if ($chat = (int) $this->get($row, 'chatId')) {
@@ -159,7 +161,8 @@ class ImportDiscussions
                 if (($cursor[$bid] ?? 0) === -1) {
                     continue;
                 }
-                $cmd['c'.$bid] = 'im.dialog.messages.get?'.http_build_query(['DIALOG_ID' => 'chat'.$chats[$bid], 'FIRST_ID' => (int) ($cursor[$bid] ?? 0), 'LIMIT' => 50]);
+                /* От новых к старым: LAST_ID — самое старое из полученного. */
+                $cmd['c'.$bid] = 'im.dialog.messages.get?'.http_build_query(['DIALOG_ID' => 'chat'.$chats[$bid], 'LIMIT' => 50] + (empty($cursor[$bid]) ? [] : ['LAST_ID' => (int) $cursor[$bid]]));
             }
             if (! $cmd) {
                 $done += count($chunk);
@@ -198,7 +201,7 @@ class ImportDiscussions
                         $text, $system ? ['event' => 'bitrix'] : null, $attach);
                 }
                 if ($messages->count() >= 50) {
-                    $cursor[$bid] = (int) $messages->last()['id'];
+                    $cursor[$bid] = (int) $messages->first()['id'];
                     $queue[] = $bid;
                 } else {
                     $cursor[$bid] = -1;
@@ -223,7 +226,6 @@ class ImportDiscussions
         $staged = 0;
         foreach (self::OWNER as $kind) {
             $map = $this->map($kind);
-            $key = 'timeline_'.$kind;
             $handle = function (array $rows) use ($kind, $map, &$staged) {
                 $out = [];
                 foreach ($rows as $comment) {
@@ -243,15 +245,8 @@ class ImportDiscussions
                 }
                 $staged += $this->stage($out);
             };
-            $params = ['filter' => ['ENTITY_TYPE' => $kind], 'select' => ['ID', 'CREATED', 'ENTITY_ID', 'ENTITY_TYPE', 'AUTHOR_ID', 'COMMENT', 'FILES']];
-            try {
-                $this->chain('crm.timeline.comment.list', $params, $key, $handle, 'Таймлайн: '.self::KINDS[$kind]);
-            } catch (Throwable $error) {
-                if (! str_contains($error->getMessage(), 'ENTITY_ID') && ! str_contains($error->getMessage(), 'ARGUMENT')) {
-                    throw $error;
-                }
-                $this->byEntity($kind, $map, $params, $handle);
-            }
+            /* Без ENTITY_ID Битрикс отдаёт пустой список, а с select — иногда теряет строки: только фильтр. */
+            $this->byEntity($kind, $map, ['filter' => ['ENTITY_TYPE' => $kind]], $handle);
         }
         $this->report['timeline_comments'] = $staged;
     }
@@ -295,8 +290,8 @@ class ImportDiscussions
         $staged = 0;
         $skipped = 0;
         $params = ['select' => ['ID', 'OWNER_TYPE_ID', 'OWNER_ID', 'TYPE_ID', 'PROVIDER_ID', 'PROVIDER_TYPE_ID', 'DIRECTION', 'SUBJECT', 'DESCRIPTION', 'DESCRIPTION_TYPE',
-            'START_TIME', 'END_TIME', 'CREATED', 'AUTHOR_ID', 'RESPONSIBLE_ID', 'COMPLETED', 'FILES', 'ASSOCIATED_ENTITY_ID', 'ORIGIN_ID', 'SETTINGS', 'COMMUNICATIONS']];
-        $this->chain('crm.activity.list', $params, 'activities', function (array $rows) use ($maps, $calls, &$staged, &$skipped) {
+            'START_TIME', 'END_TIME', 'CREATED', 'AUTHOR_ID', 'RESPONSIBLE_ID', 'COMPLETED', 'ASSOCIATED_ENTITY_ID', 'ORIGIN_ID', 'SETTINGS', 'COMMUNICATIONS']];
+        $this->chain('crm.activity.list', $params, 'activities', function (array $rows) use ($maps, &$calls, &$staged, &$skipped) {
             $out = [];
             foreach ($rows as $row) {
                 $type = (int) ($row['OWNER_TYPE_ID'] ?? 0);
@@ -306,7 +301,9 @@ class ImportDiscussions
 
                     continue;
                 }
-                $out[] = $this->activity(self::OWNER[$type].':'.$local, $row, $calls[(string) $row['ID']] ?? null);
+                $origin = preg_replace('/^VI_/', '', (string) ($row['ORIGIN_ID'] ?? ''));
+                $call = $calls['c'.$origin] ?? $calls['a'.$row['ID']] ?? null;
+                $out[] = $this->activity(self::OWNER[$type].':'.$local, $row, $call === null ? null : explode('|', $call, 4));
             }
             $staged += $this->stage(array_filter($out));
         }, 'Дела CRM');
@@ -321,13 +318,13 @@ class ImportDiscussions
         try {
             $this->chain('voximplant.statistic.get', ['FILTER' => [], 'SORT' => 'ID', 'ORDER' => 'ASC'], null, function (array $rows) use (&$calls) {
                 foreach ($rows as $row) {
-                    if ($activity = (string) ($row['CRM_ACTIVITY_ID'] ?? '')) {
-                        $calls[$activity] = [
-                            (int) ($row['CALL_DURATION'] ?? 0),
-                            (string) ($row['PHONE_NUMBER'] ?? ''),
-                            (string) ($row['CALL_FAILED_CODE'] ?? '200') !== '200',
-                            ($row['RECORD_FILE_ID'] ?? null) ?: null,
-                        ];
+                    /* Строкой, а не массивом: звонков сотни тысяч. Связь с делом — по CALL_ID (ORIGIN_ID = VI_…), в старых CRM_ACTIVITY_ID пуст. */
+                    $one = (int) ($row['CALL_DURATION'] ?? 0).'|'.str_replace('|', '', (string) ($row['PHONE_NUMBER'] ?? '')).'|'
+                        .((string) ($row['CALL_FAILED_CODE'] ?? '200') !== '200' ? 1 : 0).'|'.(string) ($row['RECORD_FILE_ID'] ?? '');
+                    if ($call = (string) ($row['CALL_ID'] ?? '')) {
+                        $calls['c'.$call] = $one;
+                    } elseif ($activity = (string) ($row['CRM_ACTIVITY_ID'] ?? '')) {
+                        $calls['a'.$activity] = $one;
                     }
                 }
             }, 'Статистика звонков', 'FILTER');
@@ -348,17 +345,13 @@ class ImportDiscussions
         $at = $row['START_TIME'] ?? $row['CREATED'] ?? null;
         $who = $row['RESPONSIBLE_ID'] ?? $row['AUTHOR_ID'] ?? null;
         $phone = collect($row['COMMUNICATIONS'] ?? [])->pluck('VALUE')->filter()->first();
+        /* Файлы дел (вложения писем, записи звонков) вебхук не отдаёт: crm_show_file.php просит вход. */
         $files = [];
-        foreach ((array) ($row['FILES'] ?? []) as $one) {
-            if (! empty($one['id'])) {
-                $files[] = ['disk', (string) $one['id'], '', 0];
-            }
-        }
         $meta = ['event' => 'activity', 'type' => $provider ?: (string) $typeId, 'direction' => $incoming ? 'in' : 'out'];
         $key = 'ac:'.$row['ID'];
 
         if ($provider === 'VOXIMPLANT_CALL' || $typeId === 2) {
-            [$seconds, $number, $missed, $record] = $call ?? [null, null, false, null];
+            [$seconds, $number, $missed, $record] = $call ? [(int) $call[0], $call[1], $call[2] === '1', ($call[3] ?? '') ?: null] : [null, null, false, null];
             $number = $number ?: $phone;
             $label = $missed ? ($incoming ? 'пропущенный входящий звонок' : 'неотвеченный исходящий звонок') : ($incoming ? 'входящий звонок' : 'исходящий звонок');
             if (! $call && ! empty($row['END_TIME']) && ! empty($row['START_TIME'])) {
@@ -692,6 +685,7 @@ class ImportDiscussions
             }
             $body = $this->batch($cmd);
             $end = false;
+            $was = $last;
             for ($i = 0; $i < 50; $i++) {
                 $rows = array_values((array) ($body['p'.$i] ?? []));
                 if ($rows) {
@@ -711,7 +705,7 @@ class ImportDiscussions
             unset($body);
             gc_collect_cycles();
             $this->tick($label, $seen, 0);
-            if ($end) {
+            if ($end || $last <= $was) {
                 return;
             }
         }
@@ -794,7 +788,10 @@ class ImportDiscussions
             return null;
         }
         $text = preg_replace('~\[USER=\d+\](.*?)\[/USER\]~is', '$1', $text);
+        /* Ссылки с токеном (download.json?auth=…) не переносим: только текст. */
+        $text = preg_replace('~\[URL=([^\]]*(?:auth=|token=)[^\]]*)\](.*?)\[/URL\]~is', '$2', $text);
         $text = preg_replace('~\[URL=([^\]]+)\](.*?)\[/URL\]~is', '$2 ($1)', $text);
+        $text = preg_replace('~https?://\S*(?:auth=|token=)\S*~i', '', $text);
         $text = preg_replace('~\[DISK FILE ID=[^\]]*\]~i', '', $text);
         $text = preg_replace('~\[(/?)(table|tr|td|th|img|video|user|disk|icon|tooltip|br|s|quote)(=[^\]]*)?\]~i', '', $text);
 
