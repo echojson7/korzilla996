@@ -246,18 +246,18 @@ class ImportDisk
             });
     }
 
-    /** База занята другим писателем — подождать и повторить (до 10 раз). */
+    /** База занята другим писателем — подождать и повторить (до 20 раз). */
     private function retry(callable $work)
     {
         for ($try = 1; ; $try++) {
             try {
                 return $work();
-            } catch (\Illuminate\Database\QueryException $error) {
-                if ($try >= 10 || ! str_contains($error->getMessage(), 'database is locked')) {
+            } catch (\PDOException|\Illuminate\Database\QueryException $error) {
+                if ($try >= 20 || ! str_contains($error->getMessage(), 'database is locked')) {
                     throw $error;
                 }
                 $this->say('База занята, жду…');
-                sleep(2 * $try);
+                sleep(min(30, 2 * $try));
             }
         }
     }
