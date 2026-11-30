@@ -244,13 +244,13 @@ Artisan::command('bitrix:tasks {--no-checklists : без чек-листов}', 
  * комментарии и чаты задач, таймлайн и дела CRM (звонки без записи), открытые линии, файлы.
  * Сначала bitrix:tasks и bitrix:crm. Можно прерывать и запускать снова — продолжит.
  */
-Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, activities, openlines, flush, files (по умолчанию все по порядку)}', function () {
+Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, activities, openlines, flush, tidy, files (по умолчанию все, кроме openlines)}', function () {
     ini_set('memory_limit', '1024M');
     Illuminate\Support\Facades\DB::disableQueryLog();
     $parts = parse_url((string) config('services.bitrix24.webhook'));
     $portal = ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '');
     /* openlines (переписка в текст дела) — не по умолчанию: историю линий переносит раздел «Открытые линии» в свои таблицы. */
-    $steps = $this->option('only') ?: ['tasks', 'task-chats', 'timeline', 'activities', 'flush', 'files'];
+    $steps = $this->option('only') ?: ['tasks', 'task-chats', 'timeline', 'activities', 'flush', 'tidy', 'files'];
     $started = microtime(true);
     $shown = 0.0;
     $import = new App\Support\Bitrix\ImportDiscussions(App\Support\Bitrix\Client::fromConfig(), $portal, function ($label, $done, $total) use ($started, &$shown) {

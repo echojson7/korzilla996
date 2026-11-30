@@ -60,6 +60,7 @@ class ImportDiscussions
                 'openlines' => $this->openlines(),
                 'flush' => $this->flush(),
                 'files' => $this->files(),
+                'tidy' => $this->tidy(),
                 default => throw new \InvalidArgumentException("Неизвестный шаг: {$step}"),
             };
         }
@@ -576,6 +577,9 @@ class ImportDiscussions
 
     /* ---------- 3. Файлы ---------- */
 
+    /** Сколько файлов качать одновременно: по одному выходило ~70 в минуту. */
+    private const PARALLEL = 10;
+
     private function files(): void
     {
         $ok = 0;
@@ -597,6 +601,8 @@ class ImportDiscussions
                 }
             }
             [$info, $errors] = $cmd ? $this->batch($cmd, true) : [[], []];
+            $jobs = [];
+            $fail = [];
             foreach ($rows as $row) {
                 $one = $info['f'.$row->id] ?? null;
                 $url = $row->source === 'url' ? $row->source_id : ($one['DOWNLOAD_URL'] ?? null);
@@ -609,18 +615,38 @@ class ImportDiscussions
                 if (! $error && $size > self::MAX_FILE) {
                     $error = 'больше 300 МБ';
                 }
-                if (! $error) {
+                if ($error) {
+                    $fail[$row->id] = $error;
+
+                    continue;
+                }
+                $url = (string) $url;
+                $jobs[$row->id] = [$row, str_starts_with($url, '/') ? $this->portal.$url : $url, $name, $size, tempnam(sys_get_temp_dir(), 'bx')];
+            }
+            foreach (array_chunk($jobs, self::PARALLEL, true) as $part) {
+                $responses = Http::pool(function ($pool) use ($part) {
+                    foreach ($part as $id => [, $url, , , $tmp]) {
+                        $pool->as((string) $id)->timeout(600)->connectTimeout(20)->withOptions(['sink' => $tmp])->get($url);
+                    }
+                });
+                foreach ($part as $id => [$row, , $name, $size, $tmp]) {
                     try {
-                        $this->download($row, (string) $url, $name);
+                        $response = $responses[(string) $id] ?? null;
+                        if (! $response instanceof \Illuminate\Http\Client\Response) {
+                            throw new \RuntimeException($response instanceof Throwable ? Str::limit($response->getMessage(), 200) : 'нет ответа');
+                        }
+                        $this->store($row, $response, $tmp, $name);
                         $this->write(fn () => DB::table('bitrix_files')->where('id', $row->id)->update(['done_at' => now(), 'name' => $name, 'size' => $size, 'updated_at' => now()]));
                         $ok++;
-
-                        continue;
                     } catch (Throwable $e) {
-                        $error = Str::limit($e->getMessage(), 250);
+                        $fail[$row->id] = Str::limit($e->getMessage(), 250);
+                    } finally {
+                        @unlink($tmp);
                     }
                 }
-                $this->write(fn () => DB::table('bitrix_files')->where('id', $row->id)->update(['error' => $error, 'updated_at' => now()]));
+            }
+            foreach ($fail as $id => $error) {
+                $this->write(fn () => DB::table('bitrix_files')->where('id', $id)->update(['error' => $error, 'updated_at' => now()]));
                 $failed++;
             }
             $this->tick('Файлы', $ok + $failed, $total);
@@ -629,50 +655,102 @@ class ImportDiscussions
         $this->report['files_failed'] = $failed;
     }
 
-    private function download(object $row, string $url, string $name): void
+    /** Скачанный во временный файл ответ — на место и в базу. */
+    private function store(object $row, \Illuminate\Http\Client\Response $response, string $tmp, string $name): void
     {
-        if (str_starts_with($url, '/')) {
-            $url = $this->portal.$url;
+        if (! $response->successful()) {
+            throw new \RuntimeException('HTTP '.$response->status());
         }
-        $tmp = tempnam(sys_get_temp_dir(), 'bx');
-        try {
-            $response = Http::timeout(600)->connectTimeout(20)->withOptions(['sink' => $tmp])->get($url);
-            if (! $response->successful()) {
-                throw new \RuntimeException('HTTP '.$response->status());
+        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+        if ($type === 'text/html' && ! str_ends_with(strtolower($name), '.html') && ! str_ends_with(strtolower($name), '.htm')) {
+            throw new \RuntimeException('вместо файла страница входа');
+        }
+        $ext = Str::lower(preg_replace('/[^A-Za-z0-9]/', '', pathinfo($name, PATHINFO_EXTENSION)) ?: 'bin');
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: 'application/octet-stream';
+        $bytes = filesize($tmp) ?: 0;
+        $name = Str::limit($name, 250, '');
+        $dims = in_array($mime, MessageFile::IMAGES, true) ? @getimagesize($tmp) : false;
+        if ($row->target === 'message') {
+            $chat = DB::table('messages')->where('id', $row->target_id)->value('chat_id');
+            if (! $chat) {
+                throw new \RuntimeException('сообщение удалено');
             }
-            $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
-            if ($type === 'text/html' && ! str_ends_with(strtolower($name), '.html') && ! str_ends_with(strtolower($name), '.htm')) {
-                throw new \RuntimeException('вместо файла страница входа');
+            $path = 'messenger/'.$chat.'/'.Str::random(40).'.'.$ext;
+        } else {
+            $path = 'tasks/'.$row->target_id.'/'.Str::random(40).'.'.$ext;
+        }
+        /* Переносом, а не копией: файлы бывают по сотне МБ. */
+        $full = Storage::disk('local')->path($path);
+        is_dir(dirname($full)) || mkdir(dirname($full), 0775, true);
+        if (! @rename($tmp, $full)) {
+            Storage::disk('local')->put($path, fopen($tmp, 'rb'));
+        }
+        if ($row->target === 'message') {
+            $this->write(fn () => DB::table('message_files')->insert([
+                'message_id' => $row->target_id, 'name' => $name, 'path' => $path, 'mime' => Str::limit($mime, 128, ''), 'size' => $bytes,
+                'width' => $dims ? $dims[0] : null, 'height' => $dims ? $dims[1] : null, 'created_at' => now(), 'updated_at' => now(),
+            ]));
+        } else {
+            $this->write(fn () => DB::table('task_files')->insert([
+                'task_id' => $row->target_id, 'name' => $name, 'path' => $path, 'mime' => Str::limit($mime, 128, ''), 'size' => $bytes,
+                'created_at' => now(), 'updated_at' => now(),
+            ]));
+        }
+    }
+
+    /**
+     * Чистка уже разложенных сообщений: цитаты Битрикса, хвост «Отправлено
+     * из Битрикс24», повтор длительности звонка, внутренние ссылки Б24.
+     */
+    private function tidy(): void
+    {
+        $last = (int) ($this->state['tidy'] ?? 0);
+        $fixed = 0;
+        while (true) {
+            $rows = DB::table('messages')->where('id', '>', $last)->whereNotNull('external_id')->orderBy('id')->limit(1000)->get(['id', 'body']);
+            if ($rows->isEmpty()) {
+                break;
             }
-            $ext = Str::lower(preg_replace('/[^A-Za-z0-9]/', '', pathinfo($name, PATHINFO_EXTENSION)) ?: 'bin');
-            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: 'application/octet-stream';
-            $bytes = filesize($tmp) ?: 0;
-            $name = Str::limit($name, 250, '');
-            $stream = fopen($tmp, 'rb');
-            if ($row->target === 'message') {
-                $chat = DB::table('messages')->where('id', $row->target_id)->value('chat_id');
-                if (! $chat) {
-                    throw new \RuntimeException('сообщение удалено');
+            $changes = [];
+            foreach ($rows as $row) {
+                $clean = self::tidyText($row->body);
+                if ($clean !== $row->body) {
+                    $changes[$row->id] = $clean;
                 }
-                $path = 'messenger/'.$chat.'/'.Str::random(40).'.'.$ext;
-                Storage::disk('local')->put($path, $stream);
-                $dims = in_array($mime, MessageFile::IMAGES, true) ? @getimagesize($tmp) : false;
-                $this->write(fn () => DB::table('message_files')->insert([
-                    'message_id' => $row->target_id, 'name' => $name, 'path' => $path, 'mime' => Str::limit($mime, 128, ''), 'size' => $bytes,
-                    'width' => $dims ? $dims[0] : null, 'height' => $dims ? $dims[1] : null, 'created_at' => now(), 'updated_at' => now(),
-                ]));
-            } else {
-                $path = 'tasks/'.$row->target_id.'/'.Str::random(40).'.'.$ext;
-                Storage::disk('local')->put($path, $stream);
-                $this->write(fn () => DB::table('task_files')->insert([
-                    'task_id' => $row->target_id, 'name' => $name, 'path' => $path, 'mime' => Str::limit($mime, 128, ''), 'size' => $bytes,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]));
             }
-            is_resource($stream) && fclose($stream);
-        } finally {
-            @unlink($tmp);
+            if ($changes) {
+                $this->write(fn () => DB::transaction(function () use ($changes) {
+                    foreach ($changes as $id => $body) {
+                        DB::table('messages')->where('id', $id)->update(['body' => $body]);
+                    }
+                }));
+                $fixed += count($changes);
+            }
+            $last = (int) $rows->last()->id;
+            $this->state['tidy'] = $last;
+            $this->saveState();
+            $this->tick('Чистка текстов', $fixed, 0);
         }
+        $this->report['tidied'] = $fixed;
+    }
+
+    public static function tidyText(?string $text): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        /* Цитата: «-----\nИмя [дата] #chat1/2\nтекст\n-----» → «↩ Имя: «текст»». */
+        $text = preg_replace_callback('~-{20,}\R(.+?)\s*\[[^\]\n]*\](?:\s*#chat\d+/\d+)?\R(.*?)\R-{20,}\R?~su', function ($m) {
+            $quote = trim(preg_replace('/\s+/u', ' ', $m[2]));
+
+            return '↩ '.trim($m[1]).': «'.Str::limit($quote, 300).'»'."\n";
+        }, $text);
+        $text = preg_replace('~\s*Отправлено из «Битрикс24»~u', '', $text);
+        $text = preg_replace('~\.?\s*Длительность звонка:\s*\d+\s*сек\.?~u', '', $text);
+        $text = preg_replace('~\s*\(/(?:company|workgroups|crm|bitrix)/[^\s)]*\)~u', '', $text);
+        $text = trim($text);
+
+        return $text === '' ? null : $text;
     }
 
     /* ---------- Помощники ---------- */
@@ -822,7 +900,7 @@ class ImportDiscussions
         $text = preg_replace('~\[DISK FILE ID=[^\]]*\]~i', '', $text);
         $text = preg_replace('~\[(/?)(table|tr|td|th|img|video|user|disk|icon|tooltip|br|s|quote)(=[^\]]*)?\]~i', '', $text);
 
-        return \App\Support\Bitrix\ImportCrm::comments($text);
+        return self::tidyText(\App\Support\Bitrix\ImportCrm::comments($text));
     }
 
     private static function duration(int $seconds): string
