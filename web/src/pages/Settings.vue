@@ -335,7 +335,7 @@ const usersOf = (role: RoleItem) => plural(role.users, "сотрудник", "с
 
       <!-- Роли и права -->
       <div v-else-if="tab === 'roles' && state" class="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <nav class="sheet h-max rounded-2xl p-2 shadow-surface" aria-label="Роли">
+        <nav class="sheet grid h-max gap-1 rounded-2xl p-2 shadow-surface" aria-label="Роли">
           <button
             v-for="role in roles"
             :key="role.id"
