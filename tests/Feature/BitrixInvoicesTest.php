@@ -31,11 +31,12 @@ class BitrixInvoicesTest extends TestCase
             '*/crm.invoice.list.json' => Http::response(['result' => [
                 ['ID' => '5', 'ACCOUNT_NUMBER' => '2024-5', 'ORDER_TOPIC' => 'Сайт', 'STATUS_ID' => 'P', 'PRICE' => '50000', 'CURRENCY' => 'RUB', 'DATE_BILL' => '2024-03-01T00:00:00+03:00', 'UF_DEAL_ID' => '100', 'PAY_VOUCHER_DATE' => '2024-03-05'],
             ], 'total' => 1]),
-            '*/batch.json' => Http::response(['result' => ['result' => ['i5' => ['PRODUCT_ROWS' => [['ID' => '9', 'PRODUCT_NAME' => 'Разработка', 'PRICE' => 50000, 'QUANTITY' => 1]]]], 'result_error' => []]]),
+            '*/batch.json' => fn ($request) => Http::response(['result' => ['result' => isset($request->data()['cmd']['r7'])
+                ? ['r7' => ['productRows' => [['id' => 3, 'ownerId' => 7, 'productName' => 'Хостинг', 'price' => 1200, 'quantity' => 1]]]]
+                : ['i5' => ['PRODUCT_ROWS' => [['ID' => '9', 'PRODUCT_NAME' => 'Разработка', 'PRICE' => 50000, 'QUANTITY' => 1]]]], 'result_error' => []]]),
             '*/crm.item.list.json' => Http::response(['result' => ['items' => [
                 ['id' => 7, 'accountNumber' => 'С-7', 'title' => 'Счёт 7', 'stageId' => 'DT31_1:N', 'opportunity' => 1200, 'currencyId' => 'RUB', 'parentId2' => 100],
             ]], 'total' => 1]),
-            '*/crm.item.productrow.list.json' => Http::response(['result' => ['productRows' => [['id' => 3, 'ownerId' => 7, 'productName' => 'Хостинг', 'price' => 1200, 'quantity' => 1]]]]),
         ]);
 
         $report = (new ImportInvoices(new Client('https://b24.test/rest/6/x/')))->run();

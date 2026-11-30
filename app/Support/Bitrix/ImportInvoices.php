@@ -169,29 +169,27 @@ class ImportInvoices
                     ]);
                 }
                 $this->save($insert, 'new');
-                $this->smartRows(array_map(fn ($one) => substr($one['external_id'], 1), $insert));
             }
+            $this->smartRows();
         } catch (Throwable $error) {
             $this->report['new_error'] = $error->getMessage();
         }
     }
 
-    private function smartRows(array $externals): void
+    /** Товары новых счетов, у которых строк ещё нет (повторный запуск дочитывает). */
+    private function smartRows(): void
     {
-        if (! $externals) {
-            return;
-        }
-        $ids = $this->known(array_map(fn ($id) => 'n'.$id, $externals));
-        $start = 0;
-        do {
-            $body = $this->bitrix->call('crm.item.productrow.list', ['filter' => ['=ownerType' => 'SI', '@ownerId' => array_map('intval', $externals)], 'start' => $start]);
+        $ids = DB::table('crm_invoices')->where('external_id', 'like', 'n%')
+            ->whereNotExists(fn ($q) => $q->from('crm_product_rows')->where('crm_product_rows.owner_type', 'invoice')->whereColumn('crm_product_rows.owner_id', 'crm_invoices.id'))
+            ->pluck('id', 'external_id')->all();
+        $externals = array_map(fn ($key) => substr((string) $key, 1), array_keys($ids));
+        foreach ($this->bitrix->productRows('SI', $externals) as [, $found]) {
             $rows = [];
-            foreach ((array) ($body['result']['productRows'] ?? []) as $row) {
+            foreach ($found as $row) {
                 $rows[] = $this->row($ids['n'.($row['ownerId'] ?? '')] ?? null, ['id' => 'in'.$row['id']] + $row);
             }
             $this->insertRows(array_values(array_filter($rows)));
-            $start = $body['next'] ?? null;
-        } while ($start !== null);
+        }
     }
 
     private function row(?int $invoice, array $row): ?array

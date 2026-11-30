@@ -114,20 +114,7 @@ class Client
             foreach ($chunk as $offset) {
                 $cmd['p'.$offset] = $method.'?'.http_build_query($params + ['start' => $offset]);
             }
-            for ($try = 1; ; $try++) {
-                $body = $this->call('batch', ['halt' => 0, 'cmd' => $cmd]);
-                $errors = $body['result']['result_error'] ?? [];
-                if (! $errors) {
-                    break;
-                }
-                /* Лимит времени метода внутри batch: подождать и повторить всю пачку. */
-                $slow = collect($errors)->contains(fn ($one) => in_array($one['error'] ?? '', ['OPERATION_TIME_LIMIT', 'QUERY_LIMIT_EXCEEDED'], true));
-                if (! $slow || $try >= 15) {
-                    throw new RuntimeException("Битрикс24 batch {$method}: ".json_encode(array_slice($errors, 0, 2), JSON_UNESCAPED_UNICODE));
-                }
-                unset($body);
-                sleep(90);
-            }
+            $body = $this->batch($cmd, $method);
             foreach ($chunk as $offset) {
                 $rows = $body['result']['result']['p'.$offset] ?? [];
                 $rows = $key ? ($rows[$key] ?? []) : $rows;
@@ -137,6 +124,57 @@ class Client
             unset($body, $rows);
             gc_collect_cycles();
             $progress && $progress($done, $total);
+        }
+    }
+
+    /**
+     * Один batch до 50 команд. Если метод выбрал лимит времени — подождать
+     * и повторить всю пачку; иначе ошибка любой команды — исключение.
+     */
+    public function batch(array $cmd, string $method = 'batch'): array
+    {
+        for ($try = 1; ; $try++) {
+            $body = $this->call('batch', ['halt' => 0, 'cmd' => $cmd]);
+            $errors = $body['result']['result_error'] ?? [];
+            if (! $errors) {
+                return $body;
+            }
+            $slow = collect($errors)->contains(fn ($one) => in_array($one['error'] ?? '', ['OPERATION_TIME_LIMIT', 'QUERY_LIMIT_EXCEEDED'], true));
+            if (! $slow || $try >= 15) {
+                throw new RuntimeException("Битрикс24 batch {$method}: ".json_encode(array_slice($errors, 0, 2), JSON_UNESCAPED_UNICODE));
+            }
+            unset($body);
+            sleep(90);
+        }
+    }
+
+    /**
+     * Товары владельцев (D — сделка, L — лид, SI — новый счёт). Битрикс
+     * отдаёт crm.item.productrow.list только по одному =ownerId, поэтому
+     * batch по 50 владельцев; у кого строк больше 50 — дочитать.
+     *
+     * @return \Generator<int, array{0: array, 1: array}> [ID владельцев пачки, строки]
+     */
+    public function productRows(string $type, array $owners): \Generator
+    {
+        foreach (array_chunk(array_values($owners), 50) as $chunk) {
+            $cmd = [];
+            $filter = fn ($id) => ['filter' => ['=ownerType' => $type, '=ownerId' => (int) $id]];
+            foreach ($chunk as $id) {
+                $cmd['r'.$id] = 'crm.item.productrow.list?'.http_build_query($filter($id));
+            }
+            $body = $this->batch($cmd, 'crm.item.productrow.list');
+            $rows = [];
+            foreach ($chunk as $id) {
+                array_push($rows, ...array_values((array) ($body['result']['result']['r'.$id]['productRows'] ?? [])));
+                $next = $body['result']['result_next']['r'.$id] ?? null;
+                while ($next) {
+                    $more = $this->call('crm.item.productrow.list', $filter($id) + ['start' => $next]);
+                    array_push($rows, ...array_values((array) ($more['result']['productRows'] ?? [])));
+                    $next = $more['next'] ?? null;
+                }
+            }
+            yield [$chunk, $rows];
         }
     }
 

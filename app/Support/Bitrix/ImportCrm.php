@@ -281,36 +281,36 @@ class ImportCrm
         $catalog = DB::table('crm_products')->whereNotNull('external_id')->pluck('id', 'external_id')->all();
         $this->report['product_rows'] = 0;
         foreach (['deal' => ['D', 'crm_deals'], 'lead' => ['L', 'crm_leads']] as $type => [$letter, $table]) {
-            $owners = DB::table($table)->whereNotNull('external_id')->pluck('id', 'external_id')->all();
+            /* Повторный запуск: владельцев, у которых строки уже есть, не спрашиваем. */
+            $owners = DB::table($table)->whereNotNull('external_id')
+                ->whereNotExists(fn ($q) => $q->from('crm_product_rows')->where('crm_product_rows.owner_type', $type)->whereColumn('crm_product_rows.owner_id', "{$table}.id"))
+                ->pluck('id', 'external_id')->all();
             $done = 0;
-            foreach (array_chunk(array_keys($owners), 50) as $chunk) {
-                $start = 0;
-                do {
-                    $body = $this->bitrix->call('crm.item.productrow.list', ['filter' => ['=ownerType' => $letter, '@ownerId' => $chunk], 'start' => $start]);
-                    $rows = [];
-                    foreach ((array) ($body['result']['productRows'] ?? []) as $row) {
-                        $owner = $owners[(string) ($row['ownerId'] ?? '')] ?? null;
-                        if (! $owner) {
-                            continue;
-                        }
-                        $rows[] = [
-                            'owner_type' => $type, 'owner_id' => $owner,
-                            'product_id' => $catalog[(string) ($row['productId'] ?? '')] ?? null,
-                            'name' => $this->cut($row['productName'] ?? '', 500) ?: 'Товар',
-                            'price' => round((float) ($row['price'] ?? 0), 2),
-                            'quantity' => (float) ($row['quantity'] ?? 1),
-                            'discount_sum' => round((float) ($row['discountSum'] ?? 0), 2),
-                            'tax_rate' => isset($row['taxRate']) && $row['taxRate'] !== null ? (float) $row['taxRate'] : null,
-                            'measure' => $this->cut($row['measureName'] ?? '', 30) ?: null,
-                            'sort' => (int) ($row['sort'] ?? 0),
-                            'external_id' => (string) $row['id'],
-                            'created_at' => now(), 'updated_at' => now(),
-                        ];
+            foreach ($this->bitrix->productRows($letter, array_keys($owners)) as [$chunk, $found]) {
+                $rows = [];
+                foreach ($found as $row) {
+                    $owner = $owners[(string) ($row['ownerId'] ?? '')] ?? null;
+                    if (! $owner) {
+                        continue;
                     }
-                    $rows && DB::table('crm_product_rows')->insertOrIgnore($rows);
-                    $this->report['product_rows'] += count($rows);
-                    $start = $body['next'] ?? null;
-                } while ($start !== null);
+                    $rows[] = [
+                        'owner_type' => $type, 'owner_id' => $owner,
+                        'product_id' => $catalog[(string) ($row['productId'] ?? '')] ?? null,
+                        'name' => $this->cut($row['productName'] ?? '', 500) ?: 'Товар',
+                        'price' => round((float) ($row['price'] ?? 0), 2),
+                        'quantity' => (float) ($row['quantity'] ?? 1),
+                        'discount_sum' => round((float) ($row['discountSum'] ?? 0), 2),
+                        'tax_rate' => isset($row['taxRate']) && $row['taxRate'] !== null ? (float) $row['taxRate'] : null,
+                        'measure' => $this->cut($row['measureName'] ?? '', 30) ?: null,
+                        'sort' => (int) ($row['sort'] ?? 0),
+                        'external_id' => (string) $row['id'],
+                        'created_at' => now(), 'updated_at' => now(),
+                    ];
+                }
+                foreach (array_chunk($rows, 200) as $part) {
+                    DB::table('crm_product_rows')->insertOrIgnore($part);
+                }
+                $this->report['product_rows'] += count($rows);
                 $done += count($chunk);
                 $this->progress && ($this->progress)('product_rows_'.$type, $done, count($owners));
             }
