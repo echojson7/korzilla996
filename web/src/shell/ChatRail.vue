@@ -52,7 +52,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey, true));
     <div class="flex h-14 w-full shrink-0 items-center justify-center">
       <a :href="href('/messenger')" class="relative flex size-10 items-center justify-center rounded-xl transition-colors" :class="onMessenger ? 'bg-white/22 shadow-sm' : 'hover:bg-white/12'" title="Мессенджер" aria-label="Мессенджер">
         <MessagesSquare class="size-[18px]" />
-        <span v-if="totalUnread" class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-danger-foreground [text-shadow:none] tabular-nums">{{ totalUnread > 99 ? "99+" : totalUnread }}</span>
+        <span v-if="totalUnread" class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-danger-foreground tabular-nums">{{ totalUnread > 99 ? "99+" : totalUnread }}</span>
       </a>
     </div>
     <div class="mb-2 h-px w-8 shrink-0 bg-white/15" />
@@ -69,8 +69,8 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey, true));
         @click="open(one.id)"
       >
         <span v-if="current === one.id" class="absolute top-1/2 -left-2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-white" aria-hidden="true" />
-        <ChatFace :chat="one" size="md" class="[text-shadow:none] transition-opacity" :class="current === one.id ? '' : 'opacity-90 group-hover:opacity-100'" />
-        <span v-if="one.unread" class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold [text-shadow:none] tabular-nums" :class="one.muted ? 'bg-neutral-500 text-white' : 'bg-danger text-danger-foreground'">{{ one.unread > 99 ? "99+" : one.unread }}</span>
+        <ChatFace :chat="one" size="md" class="transition-opacity" :class="current === one.id ? '' : 'opacity-90 group-hover:opacity-100'" />
+        <span v-if="one.unread" class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums" :class="one.muted ? 'bg-neutral-500 text-white' : 'bg-danger text-danger-foreground'">{{ one.unread > 99 ? "99+" : one.unread }}</span>
       </button>
     </div>
     <button type="button" class="mt-1 mb-2 flex size-10 shrink-0 items-center justify-center rounded-full border border-dashed border-white/40 text-white/80 transition-colors hover:border-white/70 hover:bg-white/12 hover:text-white" title="Новый чат" aria-label="Новый чат" @click="creating = true"><Plus class="size-[18px]" /></button>

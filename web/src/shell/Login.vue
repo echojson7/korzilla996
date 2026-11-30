@@ -265,7 +265,6 @@ async function submit() {
 .login__brand-light {
   font-size: 26px;
   color: white;
-  filter: drop-shadow(0 2px 12px oklch(0 0 0 / 0.4));
 }
 
 /* Фото на весь экран, логотип и модалка по центру */
@@ -312,7 +311,6 @@ async function submit() {
 .login__foot {
   padding: 0 6px;
   color: oklch(1 0 0 / 0.78);
-  text-shadow: 0 1px 4px oklch(0 0 0 / 0.45);
 }
 .login__theme {
   color: white;

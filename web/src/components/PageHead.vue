@@ -10,7 +10,7 @@ defineProps<{ title: string; sub?: string }>();
         <h1 class="truncate text-[26px] leading-tight font-semibold tracking-tight">{{ title }}</h1>
         <p v-if="sub" class="mt-0.5 text-sm text-white/80">{{ sub }}</p>
       </div>
-      <div v-if="$slots.actions" class="flex items-center gap-2 [text-shadow:none]"><slot name="actions" /></div>
+      <div v-if="$slots.actions" class="flex items-center gap-2"><slot name="actions" /></div>
     </div>
     <div v-if="$slots.toolbar" class="photo-toolbar mb-3 flex flex-wrap items-center gap-2"><slot name="toolbar" /></div>
   </div>

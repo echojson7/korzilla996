@@ -80,7 +80,6 @@ function pick(one: Stage) {
 .stage-step--on {
   background: var(--stage);
   color: #fff;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
 }
 .stage-step--on:not(:disabled):hover {
   background: color-mix(in oklab, var(--stage) 85%, black);

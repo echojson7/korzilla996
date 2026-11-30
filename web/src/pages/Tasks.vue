@@ -325,7 +325,6 @@ const due = (one: TaskBrief) => dueLook(one.status, one.deadline);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--surface-shadow);
-  text-shadow: none;
   transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .counter-chip:hover:not(:disabled):not([data-on]) { background: var(--surface); }

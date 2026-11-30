@@ -96,7 +96,7 @@ async function signOut() {
           <Palette class="size-[18px]" />
         </button>
       </template>
-      <div class="p-2 [text-shadow:none]">
+      <div class="p-2">
         <p class="px-1 pb-2 text-sm font-semibold">Тема</p>
         <div class="grid grid-cols-3 gap-1.5">
           <button
@@ -202,7 +202,7 @@ async function signOut() {
           <span v-if="!seen" class="absolute top-1.5 right-1.5 size-2 rounded-full bg-danger ring-2 ring-white/40" />
         </button>
       </template>
-      <div class="[text-shadow:none]">
+      <div>
         <p class="px-3 pt-2 pb-1 text-sm font-semibold">Уведомления</p>
         <ul class="max-h-[60vh] overflow-y-auto thin-scroll">
           <li v-for="(entry, i) in FEED" :key="i" class="flex gap-3 rounded-xl px-3 py-2 hover:bg-default">
@@ -221,12 +221,12 @@ async function signOut() {
       <template #trigger="{ toggle }">
         <button type="button" class="glass-light flex h-9 items-center gap-2 rounded-xl pr-2.5 pl-1" aria-label="Профиль" @click="toggle">
           <img v-if="meAvatar" :src="meAvatar" alt="" class="size-7 rounded-full object-cover ring-1 ring-white/50" />
-          <span v-else class="flex size-7 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-black [text-shadow:none]"><span class="initials">{{ auth.me?.initials }}</span></span>
+          <span v-else class="flex size-7 items-center justify-center rounded-full bg-white/90 text-xs font-bold text-black"><span class="initials">{{ auth.me?.initials }}</span></span>
           <span class="hidden max-w-[160px] truncate text-sm font-medium md:inline">{{ auth.me?.name }}</span>
         </button>
       </template>
       <template #default="{ close }">
-      <div class="[text-shadow:none]" @click="($event.target as HTMLElement).closest('a') && close()">
+      <div @click="($event.target as HTMLElement).closest('a') && close()">
         <a :href="href('/profile')" class="flex items-center gap-3 rounded-xl px-3 pt-2 pb-2 hover:bg-default">
           <img v-if="meAvatarBig" :src="meAvatarBig" alt="" class="size-10 shrink-0 rounded-full object-cover" />
           <span v-else class="hue-face flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold" :style="{ '--hue': auth.me?.hue ?? 220 }"><span class="initials">{{ auth.me?.initials }}</span></span>

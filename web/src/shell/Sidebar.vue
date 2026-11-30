@@ -32,7 +32,7 @@ const narrow = computed(() => props.collapsed && !props.mobileOpen);
     <div v-if="mobileOpen" class="fixed inset-0 z-30 bg-black/40 lg:hidden" @click="emit('closeMobile')" />
   </Transition>
   <nav
-    class="glass on-photo [text-shadow:none] fixed inset-y-0 left-0 z-40 flex flex-col transition-[width,transform] duration-200 lg:static lg:z-auto lg:translate-x-0"
+    class="glass on-photo fixed inset-y-0 left-0 z-40 flex flex-col transition-[width,transform] duration-200 lg:static lg:z-auto lg:translate-x-0"
     :class="[narrow ? 'w-[56px] min-w-[56px] max-w-[56px]' : 'w-[240px] min-w-[240px] max-w-[240px]', mobileOpen ? 'translate-x-0' : '-translate-x-full']"
     aria-label="Разделы портала"
   >
