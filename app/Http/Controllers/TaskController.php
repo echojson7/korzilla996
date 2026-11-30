@@ -328,6 +328,7 @@ class TaskController extends Controller
     {
         $me = $this->me($request);
         $this->see(Task::query()->findOrFail($file->task_id), $me);
+        \App\Support\Bitrix\RemoteFile::ensure($file, 'tasks/'.$file->task_id);
         abort_unless(Storage::disk('local')->exists($file->path), 404);
         $inline = str_starts_with((string) $file->mime, 'image/') && ! $request->boolean('download');
 
@@ -345,7 +346,7 @@ class TaskController extends Controller
         $task = Task::query()->findOrFail($file->task_id);
         $this->see($task, $me);
         abort_unless($file->user_id === $me->id || $this->editor($task, $me), 403, 'Удалить файл может тот, кто его добавил');
-        Storage::disk('local')->delete($file->path);
+        $file->path === '' || Storage::disk('local')->delete($file->path);
         $this->log($task, $me, 'file_delete', $file->name, null);
         $file->delete();
         $task->touch();

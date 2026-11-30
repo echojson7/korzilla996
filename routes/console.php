@@ -244,7 +244,7 @@ Artisan::command('bitrix:tasks {--no-checklists : без чек-листов}', 
  * комментарии и чаты задач, таймлайн и дела CRM (звонки без записи), открытые линии, файлы.
  * Сначала bitrix:tasks и bitrix:crm. Можно прерывать и запускать снова — продолжит.
  */
-Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, activities, openlines, flush, tidy, files (по умолчанию все, кроме openlines)}', function () {
+Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, activities, openlines, flush, tidy, files (по умолчанию все, кроме openlines)} {--download-up-to= : файлы крупнее стольких МБ не качать, а оставить ссылкой (0 — все ссылкой, скачаются при открытии)}', function () {
     ini_set('memory_limit', '1024M');
     Illuminate\Support\Facades\DB::disableQueryLog();
     $parts = parse_url((string) config('services.bitrix24.webhook'));
@@ -260,6 +260,9 @@ Artisan::command('bitrix:discussions {--only=* : tasks, task-chats, timeline, ac
         $shown = microtime(true);
         $this->line(sprintf('[%s] %s: %d%s (%d мин)', date('H:i'), $label, $done, $total ? " из {$total}" : '', (microtime(true) - $started) / 60));
     });
+    if ($this->option('download-up-to') !== null) {
+        $import->downloadUpTo = (int) round((float) $this->option('download-up-to') * 1024 * 1024);
+    }
     $report = $import->run($steps);
     foreach ($report as $key => $value) {
         $this->info("{$key}: {$value}");

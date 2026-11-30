@@ -537,6 +537,13 @@ class MessengerController extends Controller
             $copy = DB::transaction(function () use ($chat, $me, $message, $origin, $source) {
                 $copy = $chat->messages()->create(['user_id' => $me->id, 'body' => $message->body, 'meta' => ['forwarded_from' => $origin] + $source + (isset($message->meta['gif']) ? ['gif' => $message->meta['gif']] : [])]);
                 foreach ($message->files as $file) {
+                    /* Не скачанный из Битрикс24 — пересылается ссылкой, скачается при открытии. */
+                    if ($file->path === '' && $file->remote_id) {
+                        $copy->files()->create(['name' => $file->name, 'path' => '', 'mime' => $file->mime, 'size' => $file->size])
+                            ->forceFill(['remote_source' => $file->remote_source, 'remote_id' => $file->remote_id])->save();
+
+                        continue;
+                    }
                     $path = 'messenger/'.$chat->id.'/'.Str::random(40).'.'.(pathinfo($file->path, PATHINFO_EXTENSION) ?: 'bin');
                     if (Storage::disk('local')->copy($file->path, $path)) {
                         $copy->files()->create(['name' => $file->name, 'path' => $path, 'mime' => $file->mime, 'size' => $file->size, 'width' => $file->width, 'height' => $file->height]);
@@ -601,6 +608,8 @@ class MessengerController extends Controller
         $message = $file->message;
         abort_unless($message && ! $message->trashed(), 404);
         $this->membership($message->chat, $this->me($request));
+        /* Из Битрикс24 ссылкой — скачать сейчас. */
+        \App\Support\Bitrix\RemoteFile::ensure($file, 'messenger/'.$message->chat_id);
         abort_unless(Storage::disk('local')->exists($file->path), 404);
         $inline = ($file->isImage() || $file->isVideo()) && ! $request->boolean('download');
 

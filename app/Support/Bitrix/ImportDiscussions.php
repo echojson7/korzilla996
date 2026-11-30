@@ -37,6 +37,9 @@ class ImportDiscussions
 
     public array $report = [];
 
+    /** Качать заранее файлы не больше стольких байт; крупнее — ссылкой, скачаются при открытии. */
+    public int $downloadUpTo = PHP_INT_MAX;
+
     private array $users = [];
 
     /** вид → [id Битрикса → наш id] */
@@ -584,6 +587,7 @@ class ImportDiscussions
     {
         $ok = 0;
         $failed = 0;
+        $linked = 0;
         $total = DB::table('bitrix_files')->whereNull('done_at')->whereNull('error')->count();
         $last = 0;
         while (true) {
@@ -620,6 +624,17 @@ class ImportDiscussions
 
                     continue;
                 }
+                if ($size > $this->downloadUpTo) {
+                    try {
+                        $this->link($row, $name, $size);
+                        $this->write(fn () => DB::table('bitrix_files')->where('id', $row->id)->update(['done_at' => now(), 'name' => $name, 'size' => $size, 'updated_at' => now()]));
+                        $linked++;
+                    } catch (Throwable $e) {
+                        $fail[$row->id] = Str::limit($e->getMessage(), 250);
+                    }
+
+                    continue;
+                }
                 $url = (string) $url;
                 $jobs[$row->id] = [$row, str_starts_with($url, '/') ? $this->portal.$url : $url, $name, $size, tempnam(sys_get_temp_dir(), 'bx')];
             }
@@ -649,10 +664,25 @@ class ImportDiscussions
                 $this->write(fn () => DB::table('bitrix_files')->where('id', $id)->update(['error' => $error, 'updated_at' => now()]));
                 $failed++;
             }
-            $this->tick('Файлы', $ok + $failed, $total);
+            $this->tick('Файлы', $ok + $failed + $linked, $total);
         }
+        $this->report['files_linked'] = $linked;
         $this->report['files_ok'] = $ok;
         $this->report['files_failed'] = $failed;
+    }
+
+    /** Файл ссылкой: path пустой, скачается при первом открытии (RemoteFile::ensure). */
+    private function link(object $row, string $name, int $size): void
+    {
+        $name = Str::limit($name, 250, '');
+        $common = ['name' => $name, 'path' => '', 'mime' => Str::limit(RemoteFile::guessMime($name), 128, ''), 'size' => $size,
+            'remote_source' => $row->source, 'remote_id' => Str::limit((string) $row->source_id, 64, ''), 'created_at' => now(), 'updated_at' => now()];
+        if ($row->target === 'message') {
+            abort_unless(DB::table('messages')->where('id', $row->target_id)->exists(), 404, 'сообщение удалено');
+            $this->write(fn () => DB::table('message_files')->insert(['message_id' => $row->target_id] + $common));
+        } else {
+            $this->write(fn () => DB::table('task_files')->insert(['task_id' => $row->target_id] + $common));
+        }
     }
 
     /** Скачанный во временный файл ответ — на место и в базу. */
