@@ -162,7 +162,6 @@ async function submit() {
   flex-direction: column;
   gap: 6px;
   margin-bottom: 6px;
-  text-align: center;
 }
 .login__title {
   font-size: 28px;
