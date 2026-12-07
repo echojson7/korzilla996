@@ -297,13 +297,21 @@ async function submit() {
 .login__card {
   width: 100%;
   padding: 48px 44px 44px;
-  border-radius: 40px;
-  background: var(--surface);
-  border: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
-  box-shadow:
-    0 1px 2px oklch(0 0 0 / 0.08),
-    0 12px 24px -6px oklch(0 0 0 / 0.18),
-    0 40px 80px -24px oklch(0 0 0 / 0.45);
+  /* Модалка без фона (просьба пользователя): форма прямо на фото, текст белый.
+     Поля ввода остаются на своём фоне — так их видно на любом фото. Теней у текста нет. */
+  background: transparent;
+  color: white;
+}
+.login__card .login__title,
+.login__card .login__sub,
+.login__card .label,
+.login__card .login__link,
+.login__card .login__error {
+  color: white;
+}
+.login__card .login__note {
+  color: white;
+  background: oklch(0 0 0 / 0.3);
 }
 .login__card .login__form {
   max-width: none;
