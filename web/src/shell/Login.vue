@@ -322,9 +322,9 @@ async function submit() {
   color: oklch(1 0 0 / 0.78);
 }
 /* Копирайт — по центру внизу страницы (просьба пользователя),
-   смена темы остаётся под окном справа. */
+   смена темы — под окном по центру. */
 .login__foot {
-  justify-content: flex-end;
+  justify-content: center;
 }
 .login__copy {
   position: fixed;
