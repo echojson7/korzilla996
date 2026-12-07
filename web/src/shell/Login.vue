@@ -112,7 +112,7 @@ async function submit() {
       </section>
 
       <footer class="login__foot">
-        <span>© {{ year }} {{ brand.name }}</span>
+        <span class="login__copy">© {{ year }} {{ brand.name }}</span>
         <button
           type="button"
           class="login__theme"
@@ -320,6 +320,19 @@ async function submit() {
 .login__foot {
   padding: 0 6px;
   color: oklch(1 0 0 / 0.78);
+}
+/* Копирайт — по центру внизу страницы (просьба пользователя),
+   смена темы остаётся под окном справа. */
+.login__foot {
+  justify-content: flex-end;
+}
+.login__copy {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  text-align: center;
+  pointer-events: none;
 }
 .login__theme {
   color: white;
