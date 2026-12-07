@@ -36,7 +36,7 @@ rm -f "$OUT/portal-files.tar.zst" "$OUT/portal-files.tar.zst.part"
   .config/systemd/user/korzilla996-web.service \
   .config/systemd/user/korzilla996-schedule.service \
   .config/systemd/user/korzilla996-schedule.timer \
-  korzillax-env/k996-staff.secret korzillax-env/bitrix24-export \
+  korzillax-env/bitrix24-export \
   || [ $? -eq 1 ]; } | "${ZST[@]}" -o "$OUT/portal-files.tar.zst.part" -f
 mv -f "$OUT/portal-files.tar.zst.part" "$OUT/portal-files.tar.zst"
 

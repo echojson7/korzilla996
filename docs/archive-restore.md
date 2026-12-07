@@ -34,7 +34,7 @@
 | Файл | Что внутри |
 |---|---|
 | `database.sqlite.zst` | база SQLite (`~/korzilla996/database/database.sqlite`) |
-| `portal-files.tar.zst` | `~/korzilla996` целиком (код, .git со stash, `.env` и его копии, `vendor`, `storage` — вложения задач, Диск, договоры, мессенджер, логи), `~/korzilla996-env` (FrankenPHP, Caddyfile, логи, бэкапы базы, `k996-staff.secret`), юниты `~/.config/systemd/user/korzilla996-*`, копия `~/korzillax-env/k996-staff.secret` и `~/korzillax-env/bitrix24-export` |
+| `portal-files.tar.zst` | `~/korzilla996` целиком (код, .git со stash, `.env` и его копии, `vendor`, `storage` — вложения задач, Диск, договоры, мессенджер, логи), `~/korzilla996-env` (FrankenPHP, Caddyfile, логи, бэкапы базы, `k996-staff.secret`), юниты `~/.config/systemd/user/korzilla996-*`, копия выгрузки `~/korzillax-env/bitrix24-export` |
 | `SHA256SUMS`, `CREATED`, `UNPACKED_MB` | контрольные суммы, дата упаковки, объём после распаковки |
 | `restore.sh`, `README.md` | этот скрипт и эта инструкция (копии `deploy/portal-restore.sh` и `docs/archive-restore.md`) |
 
