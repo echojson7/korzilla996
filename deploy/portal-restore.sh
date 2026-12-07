@@ -31,4 +31,5 @@ sleep 3
 code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8996/ || true)
 echo "http://127.0.0.1:8996/ → $code"
 systemctl --user --no-pager status korzilla996-web | head -5
+echo "Снаружи не открывается? Проверьте ufw: sudo ufw allow 8996/tcp"
 echo "Готово. Архив можно удалить вручную, когда убедитесь, что всё работает: rm -r $A"
